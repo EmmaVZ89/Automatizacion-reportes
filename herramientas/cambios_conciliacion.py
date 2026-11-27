@@ -201,7 +201,12 @@ def explicar_resumen(json_legado, json_nuevo, cantidad_pendientes, datos_nuevos=
 def xlsx_consistente(xlsx_nuevo, csv_nuevo):
     """La hoja de detalle del Excel nuevo tiene exactamente las filas de datos del CSV nuevo."""
     import openpyxl
-    datos, _ = leer_csv(csv_nuevo, con_nuevas=True)
+    # El respaldo conserva la salida de cálculo; el Excel agrega identificación
+    # descriptiva del mismo cliente sin alterar claves, saldos ni resultados.
+    from app.reportes.conciliacion_general.excel import filas_detalle
+    detalle = filas_detalle(csv_nuevo)
+    cabecera = next(detalle)
+    datos = [dict(zip(cabecera, fila)) for fila in detalle]
     libro = openpyxl.load_workbook(xlsx_nuevo, read_only=True)
     errores = []
     try:

@@ -14,6 +14,22 @@ class Reloj:
 
 
 class AlmacenTests(unittest.TestCase):
+    def test_reintenta_un_bloqueo_transitorio_de_windows_sin_perder_el_original(self):
+        from unittest import mock
+        import os
+        with carpeta_temporal() as d:
+            ruta=d/'registro.json';escribir_json_atomico(ruta,{'valor':'anterior'})
+            reemplazar=os.replace;intentos=[]
+            def ocupado(origen,destino):
+                intentos.append(1)
+                if len(intentos)==1:
+                    self.assertEqual(leer_json(ruta),{'valor':'anterior'})
+                    error=PermissionError('Archivo ocupado temporalmente');error.winerror=32;raise error
+                return reemplazar(origen,destino)
+            with mock.patch('app.almacen.os.replace',side_effect=ocupado),mock.patch('app.almacen.time.sleep'):
+                escribir_json_atomico(ruta,{'valor':'nuevo'})
+            self.assertEqual(len(intentos),2);self.assertEqual(leer_json(ruta),{'valor':'nuevo'})
+
     def test_guardar_escribe_tmp_y_renombra(self):
         with carpeta_temporal() as d:
             a = Almacen(d / 'cierres.json')

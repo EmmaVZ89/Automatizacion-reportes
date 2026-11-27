@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reportes de cierre</title>
 <link rel="stylesheet" href="/estilos.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='4' width='28' height='26' rx='6' fill='%233445B4'/%3E%3Crect x='2' y='4' width='28' height='8' rx='6' fill='%2327348F'/%3E%3Crect x='8' y='1' width='3' height='7' rx='1.5' fill='%23ffffff'/%3E%3Crect x='21' y='1' width='3' height='7' rx='1.5' fill='%23ffffff'/%3E%3Cpath d='M10 20l4 4 8-9' fill='none' stroke='%23ffffff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='4' width='28' height='26' rx='6' fill='%23037BC1'/%3E%3Crect x='2' y='4' width='28' height='8' rx='6' fill='%230C254C'/%3E%3Crect x='8' y='1' width='3' height='7' rx='1.5' fill='%23ffffff'/%3E%3Crect x='21' y='1' width='3' height='7' rx='1.5' fill='%23ffffff'/%3E%3Cpath d='M10 20l4 4 8-9' fill='none' stroke='%23ffffff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 </head>
 <body>
 <svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-copiar" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V3H3v13h5"/></symbol>
   <symbol id="i-inicio" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></symbol>
   <symbol id="i-calendario" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
   <symbol id="i-cierre" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="m8.5 15.5 2.5 2.5 4.5-5"/></symbol>
@@ -74,10 +75,12 @@
     <span class="marca-texto">Reportes de cierre</span>
   </a>
   <nav class="secciones" aria-label="Secciones">
-    <a href="#/inicio" data-nav="inicio"><svg class="i"><use href="#i-inicio"/></svg><span>Inicio</span></a>
-    <a href="#/cierres" data-nav="cierres"><svg class="i"><use href="#i-calendario"/></svg><span>Cierres</span></a>
-    <a href="#/facturas" data-nav="facturas"><svg class="i"><use href="#i-factura"/></svg><span>Facturas</span></a>
-    <a href="#/historial" data-nav="historial"><svg class="i"><use href="#i-historial"/></svg><span>Historial</span></a>
+    <a href="#/inicio" data-nav="inicio" aria-label="Inicio"><svg class="i"><use href="#i-inicio"/></svg><span>Inicio</span></a>
+    <a href="#/cierres" data-nav="cierres" aria-label="Cierres"><svg class="i"><use href="#i-calendario"/></svg><span>Cierres</span></a>
+    <a href="#/pendientes" data-nav="pendientes" aria-label="Mi cierre"><svg class="i"><use href="#i-tareas"/></svg><span>Mi cierre</span></a>
+    <a href="#/facturas" data-nav="facturas" aria-label="Facturas"><svg class="i"><use href="#i-factura"/></svg><span>Facturas</span></a>
+    <a href="#/historial" data-nav="historial" aria-label="Historial"><svg class="i"><use href="#i-historial"/></svg><span>Historial</span></a>
+    <a href="#/casos" data-nav="casos" aria-label="Casos"><svg class="i"><use href="#i-mensaje"/></svg><span>Casos</span></a>
   </nav>
   <div class="barra-derecha">
     <div class="menu-envoltura">
@@ -88,7 +91,7 @@
       </div>
     </div>
     <div class="menu-envoltura">
-      <button id="btn-ayuda" class="barra-btn" type="button" aria-haspopup="menu" aria-expanded="false"><svg class="i"><use href="#i-ayuda"/></svg><span class="solo-ancho">Ayuda</span></button>
+      <button id="btn-ayuda" class="barra-btn" aria-label="Ayuda" type="button" aria-haspopup="menu" aria-expanded="false"><svg class="i"><use href="#i-ayuda"/></svg><span class="solo-ancho">Ayuda</span></button>
     </div>
     <button id="btn-tema" class="barra-btn icono" type="button" title="Cambiar a tema oscuro" aria-label="Cambiar a tema oscuro"><svg class="i"><use href="#i-luna"/></svg></button>
     <div class="menu-envoltura">

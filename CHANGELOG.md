@@ -1,5 +1,122 @@
 # Novedades
 
+## 2026.11.27.11
+
+- La creación y el registro de casos quedan únicamente en la solapa Casos. Se retiran Crear caso, Generar caso y Vincular a un caso de Resultados, Mi cierre, fichas, originales y exportación. Se conservan los casos existentes y las herramientas de análisis, observación, selección y descarga.
+
+## 2026.11.27.10
+
+- Crear casos con filas tildadas y consultar originales reutiliza un índice por archivo y hoja, en vez de recorrer nuevamente todo el Excel para cada pedido. Se recuperan las facturas elegidas y sus imputaciones por cliente y fondo, conservando valores, fechas, estilos y referencias originales. También se reutiliza en el pedido de netos e impuestos. La primera consulta prepara la copia; las siguientes consultan sólo los movimientos necesarios.
+
+## 2026.11.27.9
+
+- El guardado reintenta brevemente los archivos ocupados por Windows, conservando el original hasta completar el reemplazo atómico.
+
+- Resultados presenta el resumen de cada control y Mi cierre reúne la tabla completa de trabajo: selección, filtros, columnas, observaciones, originales, casos, exportación y revisión. Los cuadros de estado filtran esa misma tabla; también se puede consultar el resultado completo y las tablas informativas.
+- Guardar análisis registra una etapa de Preanálisis, Cierre o Seguimiento con nombre, comentario, revisión, observaciones y copia de los casos de ese momento, junto con un respaldo verificado. El historial es de sólo lectura y permite descargar el análisis y el respaldo sin modificar el trabajo actual. La vista clásica sigue disponible.
+
+## 2026.11.27.8
+
+- Los cuadros de estados de Mi cierre filtran la lista al tocarlos y muestran cuál está activo. Mantienen la búsqueda, el control y la comparación elegidos, vuelven a la primera página y sincronizan el selector de estado. Tocar otra vez el mismo cuadro vuelve a Pendientes. También funcionan con teclado.
+
+## 2026.11.27.7
+
+- Historial de casos muestra comprobante, CUIT y razón social, con búsqueda por esos datos y N.º de InvGate, filtros en todos los encabezados y páginas de 100 registros. Un caso con varios comprobantes muestra una fila por identificación. Se usan las copias del caso y, en pedidos manuales sin selección, el Excel adjunto.
+- Mi cierre muestra y busca la observación personal del resultado. Una factura presente con esa observación pasa de Sin analizar a En análisis; se conservan estados posteriores y las notas independientes de seguimiento.
+
+## 2026.11.27.6
+
+- Preparar los archivos de un caso ya no bloquea las consultas de Casos ni Mi cierre. Se conserva la comprobación final de duplicados y el guardado atómico. Adjuntar extractos a casos existentes también libera las consultas y verifica que no haya ediciones simultáneas.
+- Reiniciar no espera una consulta previa del estado general. La tarea de creación explica que está preparando los originales y permite seguir trabajando.
+
+## 2026.11.27.5
+
+- CUIT y nombre del socio ofrecen el mismo botón discreto de copia que los comprobantes en Resultados, sin modificar el texto ni la selección de filas.
+
+## 2026.11.27.4
+
+- Copiar comprobantes desde Resultados sin cambiar la selección. Mi observación tiene filtro de encabezado y búsqueda exclusiva; las notas automáticas se identifican como Observaciones del sistema. La edición personal usa sólo el lápiz.
+- Conciliación general completa CUIT y razón social vacíos con la identificación única de otros movimientos SGA del mismo cliente y fondo. Conserva saldos, claves, revisión y archivos originales; identifica la procedencia en la observación del sistema. También se aplica al abrir resultados anteriores.
+
+## 2026.11.27.3
+
+- Mi cierre reúne los pendientes de la última corrida válida de cada control y fondo, con búsqueda, responsable, próxima acción, seguimiento y comparación con versiones anteriores. Las diferencias que desaparecen quedan pendientes de validar; nunca se compensan clientes distintos ni se cambian los cálculos.
+- La ficha del comprobante presenta un resumen y tres solapas: Movimientos, Mi análisis y Caso a Sistemas. Los originales completos y las funciones anteriores siguen disponibles. Los casos se reconocen por comprobante y control entre versiones; los pedidos duplicados remiten al caso abierto existente.
+- Se pueden reemplazar archivos en una nueva versión y guardar, vaciar o restaurar un cierre con copia verificada previa, conservando los casos y sus adjuntos. Configuración permite volver a la vista clásica sin borrar información. Las copias del programa anterior se verifican con la herramienta de restauración, que no reemplaza los datos.
+
+## 2026.11.27.2
+
+- Observaciones se edita dentro de la fila, con Agregar o Editar, Guardar y Cancelar. Permite modificar o vaciar notas existentes, conserva el borrador si falla el guardado y no cambia la selección ni el estado de revisión. Está disponible en todos los controles, incluidas sus tablas informativas; estas notas también acompañan la exportación a Excel y PDF sin convertirlas en filas pendientes de revisión.
+
+## 2026.11.27
+
+- Ver origen muestra las diferencias seleccionadas y sus datos originales antes de crear el caso en Conciliación general, Controles SGA, Mora y cheques. Incluye las facturas de SGA con sus imputaciones y los registros originales de ERP que correspondan, separados por archivo y con páginas. Permite descargar el respaldo y guardarlo en el caso, conservando los valores y formatos de las celdas. Los totales de Mora muestran el detalle del saldo; los resúmenes sin comprobantes individuales conservan su carácter informativo.
+
+## 2026.11.26.3
+
+- Los casos de facturas seleccionadas en Controles SGA guardan un extracto adicional con las líneas originales de la cuenta corriente y sus imputaciones. Conserva valores y estilos de las celdas, sin agregar marcas ni correcciones, y referencia los archivos y filas de origen. Los casos anteriores con selección permiten guardar ese respaldo desde su ficha.
+
+## 2026.11.26.2
+
+- Crear caso permite tildar diferencias en cualquier control y guardar un caso con un Excel limitado a la selección. En netos e impuestos, incluye la factura y sus imputaciones sin sumar otros comprobantes. Se conservan los valores originales y las celdas observadas en naranja.
+
+## 2026.11.26
+
+- Generar caso está disponible en todos los resultados y en su exportación. El título toma el nombre del control; el mensaje es editable y corresponde al resultado elegido. Se conserva el texto solicitado para netos de Mora.
+
+## 2026.11.25.5
+
+- Mora: Generar caso guarda automáticamente el Excel analizado, el título Agregar Importes Netos, el mensaje predeterminado y el resultado de origen. Abre el caso para completar luego el número de ticket y continuar su seguimiento.
+
+## 2026.11.25.4
+
+- Casos: Registrar pedido enviado guarda juntos el mensaje exacto, el archivo analizado y el número de ticket. La constancia original del envío permanece disponible durante el seguimiento.
+
+## 2026.11.25.3
+
+- Casos: historial independiente para preparar borradores, registrar el número de ticket, envío, respuesta, validación y motivo de no corrección. Permite vincular resultados de varios períodos, guardar copias de hasta 500 filas seleccionadas por resultado y adjuntar respaldos. Cada cambio queda registrado.
+- PDF: se elimina la leyenda “Informe para auditoría” del encabezado y del nombre propuesto.
+
+## 2026.11.25.2
+
+- Cada resultado tiene opciones propias de exportación a Excel y PDF, con filtros, revisión y columnas. La descarga completa se limita a esa tabla y el pedido para Sistemas aparece únicamente en Mora.
+
+## 2026.11.25
+
+- Controles SGA: el paso Exportar permite descargar un pedido de corrección de Mora con las columnas originales, la factura y todas sus imputaciones, celdas observadas en anaranjado y un mensaje para Sistemas. Los valores de origen y los cálculos se conservan.
+
+## 2026.11.20.3
+
+- Facturas: lee conceptos con números de operación enteros además de operaciones con barra.
+- Escritorio: el motor se empaqueta por separado, sin inicializar la ventana al iniciar cada descarga.
+  La ejecución muestra las etapas de arranque y carga de la biblioteca por separado.
+
+## 2026.11.20.2
+
+- Instalación de facturas: el ZIP usa la carpeta corta Facturas y controla el largo de sus rutas.
+  Excluye los temas de controles que esta ventana no utiliza para evitar el error de extracción de Windows.
+
+- La aplicación de escritorio de facturas conserva la interfaz de Extractos y Reportes de
+  cierre: barra superior, tarjetas, cinco pasos, tipografía, íconos y temas claro y oscuro.
+  El historial, las opciones, la sesión y el motor de descarga siguen disponibles.
+
+## 2026.11.20
+
+- Descarga de facturas también tiene una aplicación de escritorio independiente, con
+  configuración, sesión e historial propios. Conserva el motor original y permite consultar
+  resultados, guardar tablas y cancelar. La descarga dentro de Reportes de cierre sigue disponible.
+
+## 2026.11.11.2
+
+- Exportar: el informe para auditoría se puede guardar como PDF. Incluye el corte, la versión del reporte,
+  la selección de filas y columnas, y las observaciones.
+- Acerca de la herramienta muestra el crédito de creación.
+
+## 2026.11.11
+
+- Nueva identidad visual en ambos temas: azul, menta y arena, tipografía Roboto y nuevos colores para
+  la navegación, los reportes y el acceso directo. Los Excel nuevos usan encabezados azul oscuro y Arial.
+
 ## 2026.11.03.2
 
 - Descarga de facturas: desde la 2026.11.03, las facturas con tantos ítems que el *SubTotal* y el *TOTAL* pasan a la

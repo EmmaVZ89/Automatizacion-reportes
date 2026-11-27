@@ -1,12 +1,14 @@
 """Rutas de la API JSON. Cada handler recibe (h, coincidencia, query) y responde por el servidor."""
 import json
+import base64
+import binascii
 import queue
 import re
 import time
 from pathlib import Path
 from urllib.parse import unquote
 
-from . import acceso_directo, catalogo, exportar, registro_corrida
+from . import acceso_directo, catalogo, exportar, informe, registro_corrida
 from .almacen import escribir_json_atomico, leer_json
 from .reportes._comun.entradas import ordenar_tramos
 from .seguridad import EXT_ENTRADA, nombre_seguro, ruta_confinada
@@ -37,6 +39,18 @@ class Api:
         def ruta(metodo, patron, fn):
             R.append((metodo, re.compile('^' + patron + '$'), fn))
 
+        ruta('GET', '/api/casos', self.casos)
+        ruta('POST', '/api/casos', self.crear_caso)
+        ruta('POST', '/api/casos/pedido', self.registrar_pedido)
+        ruta('POST', '/api/casos/generar-mora', self.generar_caso_mora)
+        ruta('POST', '/api/casos/generar', self.generar_caso)
+        ruta('POST', '/api/casos/seleccion', self.crear_caso_seleccion)
+        ruta('GET', '/api/casos/([a-f0-9]+)', self.caso)
+        ruta('PATCH', '/api/casos/([a-f0-9]+)', self.editar_caso)
+        ruta('POST', '/api/casos/([a-f0-9]+)/origenes', self.vincular_caso)
+        ruta('POST', '/api/casos/([a-f0-9]+)/extracto', self.extracto_caso)
+        ruta('POST', '/api/casos/([a-f0-9]+)/adjuntos', self.adjuntar_caso)
+        ruta('GET', '/api/casos/([a-f0-9]+)/adjuntos/([a-f0-9]+)', self.adjunto_caso)
         ruta('GET', '/api/estado', self.estado)
         ruta('GET', '/api/eventos', self.eventos)
         ruta('GET', '/api/configuracion', self.configuracion)
@@ -48,6 +62,19 @@ class Api:
         ruta('POST', '/api/limpieza', self.limpieza)
         ruta('GET', '/api/parametros/([a-z_]+)', self.parametros)
         ruta('GET', '/api/cierres', self.cierres)
+        ruta('GET', '/api/cierres/([^/]+)/pendientes', self.pendientes_cierre)
+        ruta('GET', '/api/analisis', self.historial_analisis)
+        ruta('POST', '/api/cierres/([^/]+)/analisis', self.guardar_analisis)
+        ruta('GET', '/api/analisis/([a-f0-9]{32})', self.detalle_analisis)
+        ruta('GET', '/api/analisis/([a-f0-9]{32})/exportar', self.exportar_analisis)
+        ruta('GET', '/api/respaldos', self.listar_respaldos)
+        ruta('POST', '/api/cierres/([^/]+)/respaldo', self.crear_respaldo)
+        ruta('POST', '/api/cierres/([^/]+)/vaciar', self.vaciar_cierre)
+        ruta('GET', '/api/respaldos/([a-f0-9]{32})/descargar', self.descargar_respaldo)
+        ruta('POST', '/api/respaldos/([a-f0-9]{32})/restaurar', self.restaurar_respaldo)
+        ruta('GET', '/api/cierres/([^/]+)/pendientes/([a-f0-9]{64})', self.pendiente_cierre)
+        ruta('PATCH', '/api/cierres/([^/]+)/pendientes/([a-f0-9]{64})', self.editar_pendiente)
+        ruta('GET', '/api/ejecuciones/([^/]+)/seguimiento', self.seguimiento_filas)
         ruta('GET', '/api/herramientas/([a-z_]+)', self.herramienta)
         ruta('POST', '/api/cierres', self.crear_cierre)
         ruta('POST', '/api/cierres/importar', self.importar_cierre)
@@ -70,9 +97,13 @@ class Api:
         ruta('GET', '/api/ejecuciones/([^/]+)/tablas/([a-z0-9_]+)', self.tabla)
         ruta('GET', '/api/ejecuciones/([^/]+)/tablas/([a-z0-9_]+)/distintos', self.distintos)
         ruta('GET', '/api/ejecuciones/([^/]+)/exportar-vista', self.exportar_vista)
+        ruta('GET', '/api/ejecuciones/([^/]+)/pedido-mora', self.pedido_mora)
         ruta('GET', '/api/ejecuciones/([^/]+)/origen/estado', self.origen_estado)
         ruta('POST', '/api/ejecuciones/([^/]+)/origen/preparar', self.origen_preparar)
         ruta('GET', '/api/ejecuciones/([^/]+)/origen', self.origen)
+        ruta('POST', '/api/ejecuciones/([^/]+)/detalle-original', self.preparar_detalle_original)
+        ruta('GET', '/api/ejecuciones/([^/]+)/detalle-original/([a-f0-9]{64})', self.detalle_original)
+        ruta('GET', '/api/ejecuciones/([^/]+)/detalle-original/([a-f0-9]{64})/descargar', self.descargar_detalle_original)
         ruta('POST', '/api/ejecuciones/([^/]+)/triage', self.triage)
         ruta('POST', '/api/ejecuciones/([^/]+)/traer-revision-anterior', self.traer_revision_anterior)
         ruta('GET', '/api/ejecuciones/([^/]+)/exportar', self.exportar_ejecucion)
@@ -135,6 +166,176 @@ class Api:
             return catalogo.obtener(codigo)
         except KeyError:
             raise _error(404, 'No existe ese reporte.')
+
+    # ---------- casos de corrección ----------
+    def _accion_caso(self, accion):
+        from .casos import ConflictoCaso,CasoExistente
+        try:
+            return accion()
+        except CasoExistente as err:
+            raise RespuestaHttp(409,{'error':str(err),'casos':err.casos})
+        except ConflictoCaso as err:
+            raise _error(409, str(err))
+        except ValueError as err:
+            raise _error(400, str(err))
+
+    def casos(self, h, mt, q):
+        lista = self.s.dominio.casos.listar()
+        for caso in lista:
+            caso['identificaciones'] = self.s.dominio.casos.identificaciones(caso)
+            caso.pop('historial', None)
+            for origen in caso['origenes']:
+                origen['cantidadFilas'] = len(origen.pop('filas', []))
+        self._json(h, lista)
+
+    def historial_analisis(self,h,mt,q):
+        self._json(h,self.s.dominio.analisis.listar(q.get('cierre')))
+
+    def guardar_analisis(self,h,mt,q):
+        self._cierre_libre(mt.group(1))
+        datos=self._body(h)
+        self._json(h,self._accion_respaldo(lambda:self.s.dominio.analisis.guardar(mt.group(1),datos)),201)
+
+    def detalle_analisis(self,h,mt,q):
+        datos=self._accion_caso(lambda:self.s.dominio.analisis.obtener(mt.group(1)))
+        buscar=q.get('buscar','').casefold()
+        observaciones=[o for o in datos.pop('observaciones') if not buscar or buscar in ' '.join(str(v) for v in o.values()).casefold()]
+        desde=max(0,int(q.get('desde',0)));cantidad=max(1,min(200,int(q.get('cantidad',100))))
+        datos['totalObservaciones']=len(observaciones);datos['observaciones']=observaciones[desde:desde+cantidad];datos['desde']=desde
+        # Las copias de los casos conservan sus mensajes; no se envían filas originales repetidas.
+        for c in datos['casos']:
+            c.pop('historial',None)
+            for o in c.get('origenes',[]):o.pop('filas',None)
+        self._json(h,datos)
+
+    def exportar_analisis(self,h,mt,q):
+        contenido,nombre=self._accion_caso(lambda:self.s.dominio.analisis.exportar(mt.group(1)))
+        self.s.responder_bytes(h,contenido,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',nombre)
+
+    def pendientes_cierre(self,h,mt,q):
+        self._cierre(mt.group(1))
+        self._json(h,self._accion_caso(lambda:self.s.dominio.mesa.listar(mt.group(1),q.get('estado','pendientes'),q.get('buscar',''),q.get('reporte',''),q.get('cambio',''),int(q.get('desde','0')),int(q.get('cantidad','100')))))
+
+    def pendiente_cierre(self,h,mt,q):
+        self._cierre(mt.group(1))
+        self._json(h,self._accion_caso(lambda:self.s.dominio.mesa.detalle(mt.group(1),mt.group(2))))
+
+    def editar_pendiente(self,h,mt,q):
+        self._cierre(mt.group(1));datos=self._body(h)
+        r=self._accion_caso(lambda:self.s.dominio.mesa.editar(mt.group(1),mt.group(2),datos))
+        self.s.bus.emitir('seguimiento',{'cierreId':mt.group(1),'id':mt.group(2)})
+        self._json(h,r)
+
+    def seguimiento_filas(self,h,mt,q):
+        e=self._ejecucion(mt.group(1))
+        def leer():
+            filas=[int(n) for n in q.get('filas','').split(',') if n]
+            if not filas or len(filas)>500 or any(n<0 for n in filas):raise ValueError('Elegí entre 1 y 500 filas del resultado.')
+            return self.s.dominio.mesa.contexto_filas(e,q.get('tabla',''),filas)
+        self._json(h,self._accion_caso(leer))
+
+    def _cierre_libre(self,cierre):
+        ids={e['id'] for e in self.s.dominio.listar_ejecuciones(cierre)}
+        if any(x['ejecucionId'] in ids for x in self.s.origenes.en_curso()):raise _error(409,'Se está preparando un archivo de origen. Esperá a que termine antes de modificar el cierre.')
+
+    def _accion_respaldo(self,accion):
+        try:return self._accion_caso(accion)
+        except OSError:
+            self.s.registro.exception('No se pudo completar una copia de recuperación')
+            raise _error(409,'No se pudo completar la copia de recuperación. Revisá que haya espacio disponible y que los archivos estén cerrados. El detalle quedó en el registro.')
+
+    def listar_respaldos(self,h,mt,q):
+        self._json(h,self.s.dominio.respaldos.listar(q.get('cierre') or None))
+
+    def crear_respaldo(self,h,mt,q):
+        self._cierre(mt.group(1));b=self._body(h);self._cierre_libre(mt.group(1))
+        self._json(h,self._accion_respaldo(lambda:self.s.dominio.respaldos.crear(mt.group(1),b.get('motivo') or 'Copia manual')),201)
+
+    def vaciar_cierre(self,h,mt,q):
+        self._cierre(mt.group(1));b=self._body(h)
+        if b.get('confirmar') is not True:raise _error(400,'Confirmá que querés vaciar los archivos y las versiones del cierre.')
+        self._cierre_libre(mt.group(1));r=self._accion_respaldo(lambda:self.s.dominio.respaldos.vaciar(mt.group(1)))
+        self.s.bus.emitir('cierre',self.s.dominio.obtener_cierre(mt.group(1)));self._json(h,r)
+
+    def descargar_respaldo(self,h,mt,q):
+        ruta=self._accion_respaldo(lambda:self.s.dominio.respaldos.archivo(mt.group(1)))
+        self.s.responder_bytes(h,ruta.read_bytes(),'application/zip','Copia del cierre.zip')
+
+    def restaurar_respaldo(self,h,mt,q):
+        b=self._body(h)
+        if b.get('confirmar') is not True:raise _error(400,'Confirmá que querés restaurar esta copia del cierre.')
+        meta=next((x for x in self.s.dominio.respaldos.listar() if x['id']==mt.group(1)),None)
+        if meta is None:raise _error(404,'No existe esa copia de recuperación.')
+        self._cierre_libre(meta['cierreId']);r=self._accion_respaldo(lambda:self.s.dominio.respaldos.restaurar(mt.group(1)))
+        self.s.bus.emitir('cierre',self.s.dominio.obtener_cierre(r['cierreId']));self._json(h,r)
+
+    def crear_caso_seleccion(self, h, mt, q):
+        b = self._body(h)
+        caso = self._accion_caso(lambda: self.s.dominio.casos.crear_seleccion(b.get('origen')))
+        self._json(h, caso, 201)
+
+    def generar_caso(self, h, mt, q):
+        self._generar_caso(h, self.s.dominio.casos.generar)
+
+    def generar_caso_mora(self, h, mt, q):
+        self._generar_caso(h, self.s.dominio.casos.generar_mora)
+
+    def _generar_caso(self, h, generar):
+        b = self._body(h)
+        archivo = b.get('archivo')
+        if not isinstance(archivo, dict):
+            raise _error(400, 'Elegí el Excel analizado para generar el caso.')
+        try:
+            contenido = base64.b64decode(archivo.get('contenido', ''), validate=True)
+        except (ValueError, TypeError, binascii.Error):
+            raise _error(400, 'No se pudo leer el archivo. Volvé a seleccionarlo.')
+        caso = self._accion_caso(lambda: generar(b.get('origen'), archivo.get('nombre', ''), contenido))
+        self._json(h, caso, 201)
+
+    def registrar_pedido(self, h, mt, q):
+        b = self._body(h)
+        archivo = b.get('archivo')
+        if not isinstance(archivo, dict):
+            raise _error(400, 'Adjuntá el archivo que enviaste a Sistemas.')
+        try:
+            contenido = base64.b64decode(archivo.get('contenido', ''), validate=True)
+        except (ValueError, TypeError, binascii.Error):
+            raise _error(400, 'No se pudo leer el archivo. Volvé a seleccionarlo.')
+        caso = self._accion_caso(lambda: self.s.dominio.casos.registrar_pedido(b, archivo.get('nombre', ''), contenido))
+        self._json(h, caso, 201)
+
+    def crear_caso(self, h, mt, q):
+        b = self._body(h)
+        self._json(h, self._accion_caso(lambda: self.s.dominio.casos.crear(b)), 201)
+
+    def caso(self, h, mt, q):
+        self._json(h, self._accion_caso(lambda: self.s.dominio.casos.obtener(mt.group(1))))
+
+    def editar_caso(self, h, mt, q):
+        b = self._body(h)
+        self._json(h, self._accion_caso(lambda: self.s.dominio.casos.editar(mt.group(1), b)))
+
+    def vincular_caso(self, h, mt, q):
+        b = self._body(h)
+        self._json(h, self._accion_caso(lambda: self.s.dominio.casos.vincular(mt.group(1), b)))
+
+    def adjuntar_caso(self, h, mt, q):
+        b = self._body(h)
+        try:
+            contenido = base64.b64decode(b.get('contenido', ''), validate=True)
+        except (ValueError, TypeError, binascii.Error):
+            raise _error(400, 'El archivo no se pudo leer. Volvé a seleccionarlo.')
+        a = self._accion_caso(lambda: self.s.dominio.casos.adjuntar(mt.group(1), b.get('nombre', ''), contenido))
+        self._json(h, a, 201)
+
+    def extracto_caso(self, h, mt, q):
+        b = self._body(h)
+        caso = self._accion_caso(lambda: self.s.dominio.casos.guardar_extracto(mt.group(1), b.get('version')))
+        self._json(h, caso)
+
+    def adjunto_caso(self, h, mt, q):
+        ruta, nombre = self._accion_caso(lambda: self.s.dominio.casos.adjunto(mt.group(1), mt.group(2)))
+        self.s.responder_bytes(h, ruta.read_bytes(), 'application/octet-stream', nombre)
 
     # ---------- generales ----------
     def estado(self, h, mt, q):
@@ -217,7 +418,7 @@ class Api:
         self._body(h)
         if self.s.trabajos.activos():
             raise _error(409, 'Hay un reporte corriendo. Esperá a que termine o cancelalo antes de reiniciar.')
-        self._json(h, {'ok': True})
+        self._json(h, {'ok': True, 'instancia': self.s.instancia})
         self.s.reiniciar()
 
     def limpieza(self, h, mt, q):
@@ -442,6 +643,9 @@ class Api:
 
     def borrar_ejecucion(self, h, mt, q):
         e = self._ejecucion(mt.group(1))
+        if e['reporte'] in ('conciliacion_general','controles_sga','control_mora','control_cheques') and e['estado'] not in ('corriendo','esperando') and (not e.get('final') or q.get('forzar')=='1'):
+            self._cierre_libre(e['cierreId'])
+            self._accion_respaldo(lambda:self.s.dominio.respaldos.crear(e['cierreId'],'Antes de borrar una versión'))
         try:
             self.s.dominio.borrar_ejecucion(e['id'], forzar=q.get('forzar') == '1')
         except ValueError as err:
@@ -536,6 +740,7 @@ class Api:
         return self.s.dominio._salidas_de(e['id'], anteriores=True)
 
     def tablas(self, h, mt, q):
+        from .originales import disponible
         e = self._ejecucion(mt.group(1))
         tablas = self.s.dominio.tablas(e['id'])
         definiciones = self._titulos(e)
@@ -546,7 +751,7 @@ class Api:
                           # tabla de una versión anterior del reporte: la pantalla avisa que conviene correr una nueva
                           'anterior': bool(definiciones) and (bool(d.get('anterior')) or not d),
                           'revisable': d.get('revisable', True), 'principal': bool(d.get('principal')),
-                          'vista': d.get('vista'), 'origen': bool(d.get('origen')), 'revisar': d.get('revisar')})
+                          'vista': d.get('vista'), 'origen': bool(d.get('origen')), 'detalleOriginal': disponible(e['reporte'],t['tabla']), 'revisar': d.get('revisar')})
         self._json(h, {'tablas': lista, 'resumen': e.get('resumen'), 'traslado': e.get('traslado'), 'revision': e.get('revision')})
 
     @staticmethod
@@ -559,7 +764,7 @@ class Api:
             raise _error(400, 'El filtro no es válido.')
         return valor
 
-    def _consulta_de(self, q):
+    def _consulta_de(self, q, ejecucion_id=None, tabla=None):
         """Filtros, búsqueda y orden de una consulta de tabla, tal como los manda la grilla o Exportar."""
         filtros = self._lista_json(q, 'filtros')
         if filtros is not None and (not isinstance(filtros, dict) or not all(
@@ -568,16 +773,21 @@ class Api:
         condiciones = self._lista_json(q, 'condiciones')
         if condiciones is not None and (not isinstance(condiciones, dict) or not all(isinstance(v, dict) for v in condiciones.values())):
             raise _error(400, 'El filtro no es válido.')
-        return {'orden': q.get('orden') or None, 'descendente': q.get('desc') == '1', 'filtro': q.get('filtro', ''),
+        consulta = {'orden': q.get('orden') or None, 'descendente': q.get('desc') == '1', 'filtro': q.get('filtro', ''),
                 'estado': q.get('estado') or None, 'columna_filtro': q.get('columna') or None, 'filtros': filtros,
                 'estados': [x for x in (q.get('estados') or '').split(',') if x] or None,
                 'con_obs': q.get('conObs') == '1', 'requiere': q.get('requiere') == '1', 'condiciones': condiciones}
+        if q.get('mesa') == '1':
+            if not ejecucion_id or not tabla:raise _error(400, 'Elegí el resultado para trabajar.')
+            e = self._ejecucion(ejecucion_id)
+            consulta['filas'] = self._accion_caso(lambda:self.s.dominio.mesa.filas_para_resultado(e,tabla,q.get('mesaEstado','pendientes'),q.get('mesaBuscar',''),q.get('mesaCambio','')))
+        return consulta
 
     def tabla(self, h, mt, q):
         e = self._ejecucion(mt.group(1))
         try:
             r = self.s.dominio.tablas(e['id']).consultar(
-                mt.group(2), desde=int(q.get('desde', 0) or 0), cantidad=int(q.get('cantidad', 100) or 100), **self._consulta_de(q))
+                mt.group(2), desde=int(q.get('desde', 0) or 0), cantidad=int(q.get('cantidad', 100) or 100), **self._consulta_de(q,e['id'],mt.group(2)))
         except FileNotFoundError as err:
             raise _error(404, str(err))
         except ValueError as err:
@@ -589,9 +799,9 @@ class Api:
         try:
             # valoresDe: la columna de la lista (filtro de encabezado); el resto de la consulta son los otros filtros.
             if q.get('valoresDe'):
-                columna, consulta = q['valoresDe'], self._consulta_de(q)
+                columna, consulta = q['valoresDe'], self._consulta_de(q,e['id'],mt.group(2))
             else:
-                columna, consulta = q.get('columna') or '', self._consulta_de({k: v for k, v in q.items() if k != 'columna'})
+                columna, consulta = q.get('columna') or '', self._consulta_de({k: v for k, v in q.items() if k != 'columna'},e['id'],mt.group(2))
             r = self.s.dominio.tablas(e['id']).distintos(mt.group(2), columna, buscar=q.get('buscar', ''),
                                                          por_valor=q.get('ordenValores') == 'valor', **consulta)
         except FileNotFoundError as err:
@@ -608,13 +818,32 @@ class Api:
         columnas = self._lista_json(q, 'columnas')
         if columnas is not None and (not isinstance(columnas, list) or not all(isinstance(c, str) for c in columnas)):
             raise _error(400, 'Las columnas no son válidas.')
+        consulta = self._consulta_de(q,e['id'],tabla)
+        incluir_resumen = q.get('resumen') == '1'
+        if q.get('formato') == 'pdf':
+            try:
+                pagina = informe.vista(self.s.dominio, e, tabla, consulta, columnas, incluir_resumen)
+            except (ValueError, FileNotFoundError) as err:
+                self.s.responder_html(h, 400, informe.error(str(err)), privado=True)
+            else:
+                self.s.responder_html(h, 200, pagina, privado=True)
+            return
         try:
-            datos, nombre = exportar.exportar_vista(self.s.dominio, e, tabla, self._consulta_de(q), columnas, q.get('resumen') == '1')
+            datos, nombre = exportar.exportar_vista(self.s.dominio, e, tabla, consulta, columnas, incluir_resumen)
         except (ValueError, FileNotFoundError) as err:
             raise _error(400, str(err))
         c = self.s.dominio.obtener_cierre(e['cierreId']) or {}
         sufijo = f' - {c.get("periodo") or ""} {self._corto(e)} v{e["version"]}'.replace('  ', ' ')
         self.s.responder_bytes(h, datos, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', f'{Path(nombre).stem}{sufijo} (vista).xlsx')
+
+    def pedido_mora(self, h, mt, q):
+        from .reportes.controles_sga.pedido import paquete
+        e = self._ejecucion(mt.group(1))
+        try:
+            datos = paquete(self.s.dominio, e)
+        except (ValueError, FileNotFoundError, OSError) as err:
+            raise _error(400, str(err))
+        self.s.responder_bytes(h, datos, 'application/zip', 'Pedido_correccion_Mora.zip')
 
     def origen_estado(self, h, mt, q):
         self._json(h, self.s.origenes.estado(self._ejecucion(mt.group(1))))
@@ -622,6 +851,29 @@ class Api:
     def origen_preparar(self, h, mt, q):
         self._body(h)  # se lee aunque no se use: si queda en la conexión, ensucia la petición siguiente
         self._json(h, self.s.origenes.preparar(self._ejecucion(mt.group(1))))
+
+    def preparar_detalle_original(self,h,mt,q):
+        from .originales import preparar_vista,vista
+        e=self._ejecucion(mt.group(1));b=self._body(h)
+        def preparar():
+            clave=preparar_vista(self.s.dominio,e,b.get('tabla'),b.get('filas'))
+            datos=vista(self.s.dominio,e,clave)
+            tablas=self.s.dominio.tablas(e['id'])
+            info=next(t for t in tablas.listar() if t['tabla']==b['tabla'])
+            datos['seleccion']={'columnas':info['columnas'],'filas':[tablas.fila(b['tabla'],n) for n in dict.fromkeys(b['filas'])]}
+            return datos
+        self._json(h,self._accion_caso(preparar))
+
+    def detalle_original(self,h,mt,q):
+        from .originales import vista
+        e=self._ejecucion(mt.group(1))
+        def leer():return vista(self.s.dominio,e,mt.group(2),int(q.get('bloque','0')),int(q.get('desde','0')))
+        self._json(h,self._accion_caso(leer))
+
+    def descargar_detalle_original(self,h,mt,q):
+        from .originales import rutas_vista
+        ruta,meta=self._accion_caso(lambda:rutas_vista(self.s.dominio,self._ejecucion(mt.group(1)),mt.group(2)))
+        self.s.responder_bytes(h,ruta.read_bytes(),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',meta['nombre'])
 
     def origen(self, h, mt, q):
         e = self._ejecucion(mt.group(1))

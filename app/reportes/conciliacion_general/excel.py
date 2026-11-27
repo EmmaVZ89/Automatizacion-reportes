@@ -95,7 +95,7 @@ def filas_resumen(csv_path):
                 controls.append([concept,row[c['Saldo SGA']],row[c['Saldo ERP']],row[c['Diferencia SGA menos ERP']],label(row[c['Resultado']]),row[c['Observaciones']]])
     return controls
 
-def filas_detalle(csv_path):
+def _filas_detalle_original(csv_path):
     """Encabezado y filas de datos del CSV (sin CONTROL) con los estados con etiqueta. Desde la v1.5 el CSV ya
     trae el Tipo visible (RC-X, OP-X, PENDIENTE...): no se reemplaza."""
     with Path(csv_path).open(encoding='utf-8-sig', newline='') as f:
@@ -107,6 +107,23 @@ def filas_detalle(csv_path):
             if row[0] == 'CONTROL': continue
             row[resultado] = label(row[resultado])
             yield row
+
+def filas_detalle(csv_path):
+    from .identificacion import identidades, completar
+    originales = _filas_detalle_original(csv_path)
+    cabecera = next(originales)
+    if not {'Cliente', 'CUIT', 'Razon social'}.issubset(cabecera):
+        yield cabecera
+        yield from originales
+        return
+    mapa = identidades((dict(zip(cabecera, fila)) for fila in originales), Path(csv_path).parent / 'trazabilidad.sqlite')
+    yield cabecera
+    originales = _filas_detalle_original(csv_path)
+    next(originales)
+    for fila in originales:
+        enriquecida = completar(dict(zip(cabecera, fila)), mapa)
+        yield [enriquecida[c] for c in cabecera]
+
 
 def export_excel(csv_path, output):
     """Separar controles v1.3 del detalle; compatible con resultados anteriores."""
@@ -126,7 +143,7 @@ def export_excel(csv_path, output):
             z.writestr('_rels/.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>')
             z.writestr('xl/workbook.xml', f'<workbook xmlns="{NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+''.join(f'<sheet name={quoteattr(x)} sheetId="{i}" r:id="r{i}"/>' for i, x in enumerate(hojas, 1))+'</sheets></workbook>')
             z.writestr('xl/_rels/workbook.xml.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+''.join(f'<Relationship Id="r{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet{i}.xml"/>' for i in range(1, len(hojas) + 1))+'<Relationship Id="styles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>')
-            z.writestr('xl/styles.xml', f'<styleSheet xmlns="{NS}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF24476A"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>')
+            z.writestr('xl/styles.xml', f'<styleSheet xmlns="{NS}"><fonts count="2"><font><sz val="11"/><name val="Arial"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF012A7C"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>')
             # Resumen: texto explícito para alcances/estados, importes numéricos.
             controles = iter(summary[1:])
             for i in range(1, len(hojas_resumen) + 1):

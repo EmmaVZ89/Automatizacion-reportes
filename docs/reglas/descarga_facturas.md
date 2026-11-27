@@ -67,7 +67,7 @@ lectura de PDF) y una pausa durante la ejecución para iniciar sesión en Chrome
   dentro del PDF").
 - Del PDF se leen la **fecha de emisión** (tiene que haber exactamente una "Fecha de Emisión") y los
   **conceptos**. Ni la fecha ni el concepto se toman del Excel.
-- Concepto: en cada página con los encabezados `Concepto` y `Operación`, cada ítem es un renglón con `n/m` en la
+- Concepto: en cada página con los encabezados `Concepto` y `Operación`, cada ítem es un renglón con `n` o `n/m` en la
   columna Operación. Su concepto es el texto a la izquierda de esa columna hasta el ítem siguiente o, en el último,
   hasta el primer rótulo `Subtotal:` o `Total:` (sin distinguir mayúsculas): la factura A cierra los ítems con
   `SubTotal:`; la B no lo tiene y los cierra con `TOTAL:`. Con muchos ítems, los rótulos pasan a una página
@@ -79,6 +79,8 @@ lectura de PDF) y una pausa durante la ejecución para iniciar sesión en Chrome
   *Cambio sobre el legado (2026.11.03):* el legado cortaba sólo en `Subtotal:` y, sin él, estiraba el último ítem
   hasta 120 pt del pie de la página. En la factura B se llevaba el importe en letras (`***…***`, que en el nombre de
   la carpeta queda `---…`) y cada factura caía en una carpeta propia.
+  *Corrección (2026.11.20.3):* también se reconocen operaciones enteras, sin barra. Se mantienen
+  los límites de columna, los rótulos de cierre y el tratamiento de varios conceptos o páginas.
 
 ### Filtros y destino
 

@@ -17,6 +17,7 @@ import argparse
 import hashlib
 import importlib.util
 import io
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -35,13 +36,28 @@ def forma(data):
     """Cómo cierra los ítems el PDF: {hojas, subtotal, total, en_otra_hoja}. `en_otra_hoja`: la primera hoja con
     ítems no tiene rótulo de cierre y una hoja siguiente sí."""
     import pdfplumber
+    simple = False
     with pdfplumber.open(io.BytesIO(data)) as pdf:
-        hojas = [{w['text'] for w in page.extract_words()} for page in pdf.pages]
+        hojas = []
+        for page in pdf.pages:
+            palabras = page.extract_words()
+            hojas.append({w['text'] for w in palabras})
+            heads = [w for w in palabras if w['text'] == 'Concepto']
+            ops = [w for w in palabras if w['text'] in ('Operación', 'Operacion')]
+            if heads and ops:
+                top, right = heads[0]['bottom'] + 2, ops[0]['x0'] - 5
+                cierres = [w['top'] for w in palabras if w['top'] > top and w['text'].lower() in ('subtotal:', 'total:')]
+                bottom = min(cierres) if cierres else page.height - 120
+                simple |= any(top < w['top'] < bottom and right < w['x0'] < right + 100
+                              and re.fullmatch(r'\d+', w['text']) for w in palabras)
     rotulos = [{t.lower() for t in h} & {'subtotal:', 'total:'} for h in hojas]
     con_items = next((i for i, h in enumerate(hojas) if 'Concepto' in h and h & {'Operación', 'Operacion'}), None)
-    return {'hojas': len(hojas), 'subtotal': any('subtotal:' in r for r in rotulos),
+    resultado = {'hojas': len(hojas), 'subtotal': any('subtotal:' in r for r in rotulos),
             'total': any('total:' in r for r in rotulos),
             'en_otra_hoja': con_items is not None and not rotulos[con_items] and any(rotulos[con_items + 1:])}
+    if simple:
+        resultado['operacion_simple'] = True
+    return resultado
 
 
 def describir(f):
@@ -56,6 +72,9 @@ def explicar(legado, nuevo, f):
         return 'FECHA DISTINTA', False
     if legado[1] == nuevo[1]:
         return 'conceptos iguales', True
+    if (f.get('operacion_simple') and nuevo[1] and set(legado[1]).issubset(nuevo[1])
+            and (f['subtotal'] or f['total'])):
+        return 'se reconocen operaciones enteras además de n/m (cambio 2026.11.20.3)', True
     if not nuevo[1] and not f['subtotal'] and not f['total']:
         return 'sin SubTotal: ni TOTAL: el nuevo la manda a Para revisar (cambio 2026.11.03)', True
     if (f['total'] and not f['subtotal'] and len(legado[1]) == len(nuevo[1])

@@ -130,7 +130,7 @@ class ServidorTests(unittest.TestCase):
         with mock.patch('subprocess.Popen') as popen, mock.patch.object(self.s, 'cerrar', side_effect=cerrado.set):
             status, _, r = self.c.post('/api/reiniciar', {})
             self.assertTrue(cerrado.wait(5), 'no soltó el puerto')
-        self.assertEqual((status, r), (200, {'ok': True}))
+        self.assertEqual((status, r), (200, {'ok': True, 'instancia': self.s.instancia}))
         comando = popen.call_args[0][0]
         self.assertEqual(comando, comando_reinicio(self.s.dir_datos, self.s.token, self.s.puerto))
         self.assertEqual(comando[-2:], ['--reinicio', self.s.token])

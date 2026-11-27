@@ -36,7 +36,7 @@ def read_pdf(data):
             bottom = min(stops) if stops else page.height - 120
             starts = sorted({round(w['top'], 1) for w in words
                              if top < w['top'] < bottom and right < w['x0'] < right + 100
-                             and re.fullmatch(r'\d+/\d+', w['text'])})
+                             and re.fullmatch(r'\d+(?:/\d+)?', w['text'])})
             if not starts:
                 continue
             if not stops and not any(cierres[n + 1:]):

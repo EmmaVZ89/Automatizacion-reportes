@@ -36,6 +36,14 @@ class Dominio:
         self._ejecuciones = Almacen(self.dir / 'ejecuciones.json', ahora=ahora)
         self._reconocer = reconocer if reconocer is not None else self._reconocer_default
         self._secuencia = 0
+        from .casos import Casos
+        self.casos = Casos(self)
+        from .mesa_cierre import MesaCierre
+        self.mesa = MesaCierre(self)
+        from .respaldos import RespaldosCierre
+        self.respaldos = RespaldosCierre(self)
+        from .analisis_cierre import AnalisisCierre
+        self.analisis = AnalisisCierre(self)
 
     # ---------- utilidades ----------
     def _id(self, prefijo):
@@ -444,7 +452,13 @@ class Dominio:
 
     def tablas(self, ejecucion_id):
         reglas = {k: s['revisar'] for k, s in self._salidas_de(ejecucion_id).items() if s.get('revisar')}
-        return Tablas(self.rutas(ejecucion_id)['sqlite'], ahora=self.ahora, reglas=reglas)
+        rutas = self.rutas(ejecucion_id)
+        e = self._buscar_ejecucion(ejecucion_id)
+        if e['reporte'] == 'conciliacion_general' and e['estado'] == 'ok':
+            from .reportes.conciliacion_general.identificacion import completar_guardado
+            with self._lock:
+                completar_guardado(rutas['sqlite'], rutas['salidas'] / 'Respaldo_tecnico' / 'trazabilidad.sqlite')
+        return Tablas(rutas['sqlite'], ahora=self.ahora, reglas=reglas)
 
     def tablas_informativas(self, ejecucion_id):
         """Tablas de la ejecución que son sólo informativas (no suman a la revisión), según la definición del reporte."""
@@ -537,6 +551,8 @@ class Dominio:
                         pass
                 elif k == 'bienvenida':
                     conf['bienvenida'] = bool(v)
+                elif k == 'mesaCierre' and isinstance(v,bool):
+                    conf['mesaCierre'] = v
                 elif k == 'vistas' and isinstance(v, dict):
                     vistas = conf.setdefault('vistas', {})
                     for codigo, por_tabla in v.items():

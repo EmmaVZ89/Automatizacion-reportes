@@ -76,7 +76,7 @@ class Tablas:
             con.close()
 
     def _consulta(self, con, tabla, orden=None, descendente=False, filtro='', estado=None, columna_filtro=None,
-                  filtros=None, estados=None, con_obs=False, requiere=False, condiciones=None):
+                  filtros=None, estados=None, con_obs=False, requiere=False, condiciones=None, filas=None):
         """(columnas, nombres, sql_where, params, sql_orden, sql_requiere, params_requiere) de una consulta.
 
         filtros: {columna: [valores]} deja sólo esos valores ('' es la celda vacía); {columna: {'excluir': [valores]}}
@@ -85,6 +85,9 @@ class Tablas:
         nombres = [c['nombre'] for c in cols]
         req, params_req = self._requiere(tabla, nombres)
         where, params = [], []
+        if filas is not None:
+            where.append('_fila IN (SELECT value FROM json_each(?))')
+            params.append(json.dumps(filas))
         if estado in ESTADOS:
             where.append('_estado=?')
             params.append(estado)
@@ -103,20 +106,20 @@ class Tablas:
         if con_obs:
             where.append("_obs<>''")
         for columna, valores in (filtros or {}).items():
-            if columna not in nombres:
+            if columna != '_obs' and columna not in nombres:
                 raise ValueError('No existe esa columna.')
-            i = nombres.index(columna)
+            expr = '_obs' if columna == '_obs' else f'c{nombres.index(columna)}'
             if isinstance(valores, dict):
                 excluir = [str(v) for v in (valores.get('excluir') or [])]
                 if excluir:
-                    where.append(f"COALESCE(c{i}, '') NOT IN ({','.join('?' * len(excluir))})")
+                    where.append(f"COALESCE({expr}, '') NOT IN ({','.join('?' * len(excluir))})")
                     params.extend(excluir)
                 continue
             valores = [str(v) for v in (valores or [])]
             if not valores:
                 where.append('0')
                 continue
-            where.append(f"COALESCE(c{i}, '') IN ({','.join('?' * len(valores))})")
+            where.append(f"COALESCE({expr}, '') IN ({','.join('?' * len(valores))})")
             params.extend(valores)
         for columna, c in (condiciones or {}).items():
             if columna not in nombres:
@@ -146,9 +149,10 @@ class Tablas:
         if filtro:
             patron = '%' + filtro.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
             if columna_filtro:
-                if columna_filtro not in nombres:
+                if columna_filtro != '_obs' and columna_filtro not in nombres:
                     raise ValueError('No existe esa columna.')
-                where.append(f'c{nombres.index(columna_filtro)} LIKE ? ESCAPE \'\\\'')
+                expr = '_obs' if columna_filtro == '_obs' else f'c{nombres.index(columna_filtro)}'
+                where.append(f'{expr} LIKE ? ESCAPE \'\\\'')
                 params.append(patron)
             else:
                 partes = [f'c{i} LIKE ? ESCAPE \'\\\'' for i in range(len(nombres))] + ['_obs LIKE ? ESCAPE \'\\\'']
@@ -175,11 +179,11 @@ class Tablas:
                 'valores': [r[f'c{i}'] for i in range(n_columnas)]}
 
     def consultar(self, tabla, desde=0, cantidad=100, orden=None, descendente=False, filtro='', estado=None, columna_filtro=None,
-                  filtros=None, estados=None, con_obs=False, requiere=False, condiciones=None):
+                  filtros=None, estados=None, con_obs=False, requiere=False, condiciones=None, filas=None):
         con = self._con()
         try:
             cols, nombres, sql_where, params, sql_orden, req, params_req = self._consulta(
-                con, tabla, orden, descendente, filtro, estado, columna_filtro, filtros, estados, con_obs, requiere, condiciones)
+                con, tabla, orden, descendente, filtro, estado, columna_filtro, filtros, estados, con_obs, requiere, condiciones, filas)
             cantidad = max(1, min(int(cantidad), MAX_CANTIDAD))
             desde = max(0, int(desde))
             total = con.execute(f'SELECT COUNT(*) FROM t_{tabla}{sql_where}', params).fetchone()[0]
@@ -226,16 +230,16 @@ class Tablas:
         con = self._con()
         try:
             _, nombres, sql_where, params, _, _, _ = self._consulta(con, tabla, **consulta)
-            if columna not in nombres:
+            if columna != '_obs' and columna not in nombres:
                 raise ValueError('No existe esa columna.')
-            i = nombres.index(columna)
+            expr = '_obs' if columna == '_obs' else f'c{nombres.index(columna)}'
             buscar = str(buscar or '').strip()
             if buscar:
                 patron = '%' + buscar.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
-                sql_where += (' AND ' if sql_where else ' WHERE ') + f"COALESCE(c{i}, '') LIKE ? ESCAPE '\\'"
+                sql_where += (' AND ' if sql_where else ' WHERE ') + f"COALESCE({expr}, '') LIKE ? ESCAPE '\\'"
                 params = [*params, patron]
             orden = 'v' if por_valor else 'n DESC, v'
-            filas = con.execute(f"SELECT COALESCE(c{i}, '') v, COUNT(*) n FROM t_{tabla}{sql_where} GROUP BY v ORDER BY {orden} LIMIT ?", (*params, int(limite) + 1)).fetchall()
+            filas = con.execute(f"SELECT COALESCE({expr}, '') v, COUNT(*) n FROM t_{tabla}{sql_where} GROUP BY v ORDER BY {orden} LIMIT ?", (*params, int(limite) + 1)).fetchall()
             return {'valores': [{'valor': r['v'], 'cantidad': r['n']} for r in filas[:limite]], 'completo': len(filas) <= limite}
         finally:
             con.close()

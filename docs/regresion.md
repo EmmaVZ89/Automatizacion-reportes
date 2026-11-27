@@ -1,5 +1,18 @@
 # Regresión contra el legado
 
+## 2026.11.20.3 — Operaciones enteras en facturas
+
+Comparación con `herramientas/regresion_facturas.py` sobre 17 PDF reales de una página
+(8 con SubTotal y 9 con TOTAL). SHA-256 abreviados: `adf7ab7e`, `950af439`, `b1218696`,
+`e89d192b`, `bfd08654`, `be4158be`, `3f41151b`, `20086910`, `ecb5391d`, `5a59b488`,
+`43b28677`, `2e035315`, `134e5cc1`, `a44bab4b`, `716ff90f`, `daa044b6`, `3aed2a0d`.
+Las 17 fechas coinciden con el legado. El legado no identifica los conceptos por exigir
+operaciones con barra; el lector corregido reconoce la operación entera y obtiene un
+concepto por comprobante. La descarga simulada copia los 17 PDF en sus carpetas por concepto,
+sin errores ni archivos en Para revisar. **SIN DIFERENCIAS NO EXPLICADAS**.
+Se conservan las pruebas anteriores de operaciones con barra, múltiples conceptos,
+facturas A/B, varias páginas y ausencia del rótulo de cierre.
+
 Cada motor nuevo se comparó con el script original (`legado/`) sobre los archivos reales de un cierre, con
 `herramientas/regresion_legado.py`. Se registran los archivos por SHA-256 y cantidad de filas, nunca importes.
 Un cambio en un motor exige repetir su fila. La Descarga de facturas se compara con

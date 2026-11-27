@@ -163,6 +163,7 @@ def ejecutar(listados, salida, parametros, informar=protocolo, fabrica_navegador
         writer = csv.writer(f, delimiter=';')
         writer.writerow(COLUMNAS_DESCARGA)
         page = context.pages[0] if context.pages else context.new_page()
+        informar.paso('Cargando la biblioteca en Chrome')
         page.goto(vista, wait_until='domcontentloaded', timeout=120000)
         informar.esperar('login', MENSAJE_LOGIN, 'Continuar')
         web = core.wait_for_library(page, origen)

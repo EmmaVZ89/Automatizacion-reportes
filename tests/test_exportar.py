@@ -34,6 +34,38 @@ def hoja(datos, indice=0):
 
 
 class ExportarTests(unittest.TestCase):
+    def test_vista_pdf_autorizada_respeta_filtro_columnas_y_revision(self):
+        from urllib.parse import urlencode
+
+        with carpeta_temporal() as d:
+            s = servidor_de_prueba(d, puerto=7421)
+            try:
+                c = s.dominio.crear_cierre('2026-10', '2026-10-31')
+                e = ejecucion_con_tablas(s.dominio, c['id'], 'control_cheques', [
+                    ('revisar', ['Motivo', 'ID SGA', 'Columna oculta'], [
+                        ['Diferencia', '123', 'Contenido privado de la columna'],
+                        ['Sin ID', '456', 'Otro contenido'],
+                    ], ['ID SGA', 'Motivo'], []),
+                ])
+                s.dominio.tablas(e['id']).marcar('revisar', [0], 'revisada', obs='<img src=x> revisión')
+                q = urlencode({'tabla': 'revisar', 'formato': 'pdf', 'filtro': 'Diferencia',
+                               'columnas': '["Motivo", "ID SGA"]'})
+                ruta = f'/api/ejecuciones/{e["id"]}/exportar-vista?{q}'
+                cliente = Cliente(s)
+                self.assertEqual(cliente.get(ruta, sin_token=True)[0], 403)
+                estado, cabeceras, datos = cliente.get(ruta)
+                self.assertEqual(estado, 200)
+                self.assertEqual(cabeceras['Cache-Control'], 'no-store')
+                self.assertIn('text/html', cabeceras['Content-Type'])
+                html = datos.decode('utf-8')
+                self.assertNotIn('Informe para auditoría', html)
+                for texto in ('Informe de resultados', '31/10/2026', 'Diferencia', '123',
+                              'Revisada', '&lt;img src=x&gt; revisión'):
+                    self.assertIn(texto, html)
+                for texto in ('Sin ID', 'Contenido privado de la columna', '<img src=x>'):
+                    self.assertNotIn(texto, html)
+            finally:
+                s.cerrar()
     def test_exportar_tabla_agrega_dos_columnas_y_excluye_omitidas(self):
         with carpeta_temporal() as d:
             dom = Dominio(d, reconocer=lambda r: {})
@@ -48,6 +80,8 @@ class ExportarTests(unittest.TestCase):
             self.assertEqual(enc, ['Motivo', 'ID SGA', 'Importe SGA', 'Estado revisión', 'Observaciones'])
             self.assertEqual([f[3] for f in filas], ['Revisada', None, 'Omitida'])
             self.assertEqual(filas[2][4], 'proveedor')
+            self.assertEqual(h['A4'].fill.fgColor.rgb, 'FF012A7C')
+            self.assertEqual(h['A4'].font.name, 'Arial')
             self.assertEqual(h['C6'].fill.fgColor.rgb, 'FFF4B183')
             datos, _ = exportar.exportar_tabla(dom, e, 'revisar', incluir_omitidas=False)
             self.assertEqual(len(hoja(datos)[1]), 2)

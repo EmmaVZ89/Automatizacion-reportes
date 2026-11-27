@@ -346,12 +346,12 @@ class Servidor:
         if h.command != 'HEAD':
             h.wfile.write(datos)
 
-    def responder_html(self, h, status, html):
+    def responder_html(self, h, status, html, *, privado=False):
         datos = html.encode('utf-8')
         h.send_response(status)
         h.send_header('Content-Type', 'text/html; charset=utf-8')
         h.send_header('Content-Length', str(len(datos)))
-        self._cabeceras(h)
+        self._cabeceras(h, api=privado)
         h.end_headers()
         h.wfile.write(datos)
 

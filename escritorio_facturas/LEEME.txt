@@ -1,0 +1,40 @@
+DESCARGA DE FACTURAS — APLICACIÓN DE ESCRITORIO
+
+Si recibiste el paquete para Windows, extraé el ZIP completo a una carpeta
+y abrí «Descarga de facturas.exe». Conservá los demás archivos junto a él.
+El ZIP abre una carpeta llamada Facturas. Extraela en el Escritorio o en otra
+carpeta de ruta corta para evitar el límite de rutas del Explorador de Windows.
+No necesitás instalar Python. Sí necesitás Google Chrome y acceso a la biblioteca.
+
+La interfaz conserva el diseño de Extractos y Reportes de cierre. Podés cambiar
+entre claro y oscuro con el botón de luna o sol en la barra superior.
+
+1. En Opciones completá la dirección de SharePoint y las rutas del sitio
+   y la biblioteca. Podés traerlas desde el archivo de configuración de Reportes
+   de cierre, sin modificar ese archivo. Para ubicarlo abrí en el Explorador:
+   %LOCALAPPDATA%\ReportesDeCierre\datos
+2. En Archivos agregá entre uno y diez listados Excel y en Opciones elegí una carpeta destino.
+   Los filtros por emisión y concepto son opcionales. Las fechas son día/mes/año.
+3. Presioná Iniciar descarga. Iniciá sesión en el Chrome que se abre y presioná
+   «Ya inicié sesión · Continuar» en la aplicación.
+4. Consultá Resultados o Historial. Cada tabla se puede buscar, recorrer y
+   guardar completa para abrirla en Excel. Los PDF quedan agrupados por concepto.
+
+Cancelar conserva los PDF ya guardados y los resultados parciales. Si Chrome
+está esperando una respuesta, la cancelación puede tardar unos segundos.
+Las facturas ya existentes se tratan con las mismas reglas del proyecto original.
+Para reintentar una descarga interrumpida, iniciá una nueva con el mismo listado.
+
+Esta aplicación tiene su propia configuración, historial y sesión de Chrome en:
+%LOCALAPPDATA%\DescargaDeFacturas\datos
+No borres esa carpeta si querés conservar el historial. Puede contener listados,
+registros y acceso guardado a SharePoint: mantenela en tu equipo y no la publiques.
+No abre los reportes mensuales ni modifica los cierres existentes.
+La opción de descarga también continúa disponible en Reportes de cierre.
+
+PAQUETE DE CÓDIGO FUENTE
+Necesita Python 3.10 o posterior y las dependencias de requirements-facturas-escritorio.txt.
+Primero ejecutá Instalar.bat. Luego abrí Iniciar descarga de facturas.vbs.
+Para soporte: .venv\Scripts\python.exe facturas_escritorio.py
+
+Creada por Fabiola Catalán Rivas.

@@ -78,6 +78,8 @@ en su tabla se busquen en las otras tablas del mismo libro (`Tablas.aplicar_tria
   sprite de `index.html`). En cada salida: `principal: True` marca la tabla que se abre primero en Resultados y
   `revisable: False` la vuelve informativa (totales, respaldos): se muestra aparte, sin selección ni columna de
   revisión, y no suma pendientes (`Dominio.tablas_informativas`).
+- `app/analisis_cierre.py`: etapas inmutables de Preanálisis/Cierre/Seguimiento, con índice en `datos/analisis_cierre.json`, copia por etapa y respaldo verificado de `RespaldosCierre`. Mi cierre usa la misma grilla de resultados, con selección de filas de Mesa aplicada en tabla, distintos y exportaciones; Resultados ofrece el resumen.
+- `app/indice_original.py`: copia reconstruible `filas-originales-<clave>.sqlite` junto a la entrada; consulta facturas, imputaciones, aportes, cheques o números de fila sin recorrer el Excel nuevamente. Conserva tipos y estilos mediante una plantilla sin movimientos; sello de tamaño/fecha y publicación completa. Se usa en originales, extractos de casos y pedido de netos. La limpieza y el respaldo la tratan como las demás copias `filas-*`.
 - `app/web/`: `index.html`, `estilos.css`, `app.js`. JS vainilla, sin build, **sin `innerHTML`**: todo se construye
   con `el()`. Dos temas por variables CSS (claro por defecto), íconos en un sprite SVG, piezas comunes en `app.js`
   (`dialogo`, `aviso`, `tareas.correr`, `descargar`…) y pantalla sin saltos de maquetado. Cómo está armada, las
@@ -151,6 +153,7 @@ py herramientas/regresion_legado.py control_cheques --entradas <carpeta>
 .venv\Scripts\python.exe -m unittest discover -s tests -t .           # tests, también los que leen PDF
 .venv\Scripts\python.exe herramientas/regresion_facturas.py --pdfs <carpeta>
 py herramientas/empaquetar.py                       # dist/Reportes-de-cierre-<versión>.zip
+py herramientas/restaurar_programa.py --copia "<copia verificada del programa>.zip" --destino "<carpeta del programa>"  # verifica sin modificar; --aplicar restaura con la herramienta cerrada
 ```
 
 Para probar la interfaz sin tocar los datos reales: `REPORTES_DATOS=<carpeta temporal> py -m app.arranque --consola --puerto 7319 --sin-navegador`

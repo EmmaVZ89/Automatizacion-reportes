@@ -1,5 +1,11 @@
 # Reportes de cierre
 
+La **Descarga de facturas** también está disponible como aplicación de escritorio independiente.
+El paquete de Windows se extrae completo y se abre con **Descarga de facturas.exe**.
+Tiene sus propias opciones e historial; los cierres existentes se conservan y la sección
+Facturas de esta herramienta continúa disponible. Las instrucciones están en
+[la guía de la aplicación](escritorio_facturas/LEEME.txt).
+
 ## Qué es
 
 Es la herramienta con la que se hacen los reportes del cierre mensual: **Conciliación general**,
@@ -95,10 +101,13 @@ tantas filas pendientes, o resultado final.
      completar o corregir en anaranjado, como en pantalla, para pedir la corrección. Para eso la
      herramienta pasa los Excel de entrada a un formato de consulta rápida: lo hace sola al terminar la
      corrida y tarda alrededor de un minuto por cada 60 MB.
-5. **Exportar.** Armás el Excel que necesitás en lugar de bajar todo: qué filas (las que hay que
+5. **Exportar.** Armás un Excel o un PDF para auditoría: qué filas (las que hay que
    revisar, todas, o algunos valores del resultado), qué estado de revisión (y si querés sólo las que
    tienen observación) y qué columnas (las de tu vista o todas), con la hoja Resumen al principio si
-   querés. Antes de bajarlo te dice cuántas filas va a tener. Más abajo sigue estando el libro completo
+   querés. Antes de bajarlo te dice cuántas filas va a tener. Con **Exportar a PDF**, abrí la vista del
+   informe, tocá **Guardar como PDF** y elegí ese destino en la ventana de impresión. El informe incluye
+   la fecha de corte, la versión del reporte, los filtros y las observaciones. Admite hasta 2.000 filas:
+   si necesitás más, acotá la selección o usá Excel. Más abajo sigue estando el libro completo
    del reporte, con todas sus solapas y tu revisión. Acá también marcás la ejecución como **resultado
    final** del cierre.
 
@@ -251,3 +260,200 @@ o en su acceso directo: si ya estaba abierta, simplemente te lleva a la pantalla
 En el mismo menú está **Reiniciar la herramienta**: la cierra y la vuelve a abrir sola en unos segundos,
 en la misma pantalla. Sirve si algo quedó trabado o después de instalar una versión nueva. Lo que tenés
 guardado no se pierde; si hay un reporte corriendo, te pide que esperes o lo canceles.
+
+
+## Pedido de corrección de Mora
+
+Desde Exportar de Controles SGA, “Descargar pedido para Sistemas” genera un ZIP con
+`Diferencias_Mora.xlsx` y `Pedido_de_correccion.txt`. Incluye todos los casos detectados
+en Netos e impuestos MORA de la ejecución, incluso los omitidos en la revisión. No toma
+los filtros de la vista. Conserva todas las columnas originales, en el orden de entrada,
+y todas las filas de la factura y sus imputaciones disponibles en el histórico cargado,
+separando por fondo, empresa y factura. No recalcula ni completa valores de origen.
+
+Los campos observados se resaltan en anaranjado, incluidos los vacíos. Si la observación
+es de saldo y no hay una causa puntual marcada para ese componente, se resalta el
+componente involucrado en todas las líneas de la factura para revisar el conjunto;
+no significa que cada línea deba modificarse. El Excel tiene
+encabezados en la primera fila, sin columnas de diagnóstico ni de revisión. Los tramos
+deben tener el mismo esquema. Se requiere conservar los archivos de entrada.
+
+El mensaje incluye período, corte y cantidad de comprobantes y filas. Se revisa y copia
+para cargar el caso en Sistemas; la herramienta no envía el pedido automáticamente.
+Decisión funcional del 25/11/2026: todas las diferencias de Mora, valores originales
+y factura con todas sus imputaciones. La matemática de los controles no cambia.
+
+
+## Exportación independiente de resultados
+
+El botón “Exportar este resultado” de la tabla abre opciones exclusivas de esa tabla,
+sin cambiar de resultado ni elegirlo en una lista general. Permite usar los filtros
+actuales, elegir todas las filas u otros criterios, filtrar por revisión y observaciones,
+y seleccionar las columnas visibles o todas para Excel y PDF. “Descargar resultado
+completo” descarga sólo esa tabla con toda la revisión, sin los filtros. El pedido para
+Sistemas aparece únicamente en Netos e impuestos MORA y conserva el alcance de todos
+los casos de Mora de la ejecución. Las opciones de cada apertura son independientes.
+
+El paso Exportar conserva las acciones generales: libros completos, versión final,
+nueva versión y exportación del cierre. La marca final sigue siendo de la ejecución.
+
+
+## Historial de casos de corrección
+
+En **Casos** podés crear un borrador y completar el N.º de InvGate, el enlace y la fecha
+de envío cuando cargues el ticket. Exportá los datos que necesites respaldar desde
+Resultados o Mi cierre y adjuntá el archivo desde la ficha del caso.
+
+El detalle permite registrar la respuesta de Sistemas y las observaciones. Los estados
+son Borrador, Enviado, En análisis, Pendiente de validar, Cerrado y No corresponde
+corrección. Para un estado de envío se exige N.º de InvGate y fecha; para cerrar, una
+validación; para “No corresponde corrección”, el motivo. Se puede reabrir un caso
+cambiando su estado. Los cambios anteriores permanecen en Historial de seguimiento.
+
+Los archivos de respaldo se adjuntan después de guardar el formulario (hasta 10 MB
+por archivo). El número de InvGate no puede repetirse en dos casos. Buscá casos por
+número, título o detalle y filtrá por estado o período.
+
+Los casos, las filas copiadas y los adjuntos se guardan en la carpeta de datos de esta
+PC, separados de las ejecuciones: se conservan aunque se borre una versión de un reporte.
+La exportación de un cierre no incluye este historial general; para trasladar toda la
+herramienta hay que respaldar también la carpeta de datos completa. El registro y la
+actualización del ticket en InvGate se realizan manualmente.
+
+
+## Registrar un pedido ya enviado
+
+Después de analizar el archivo y cargar el pedido en la mesa de ayuda, abrí Casos y
+elegí Registrar pedido enviado. Completá el título, el N.º de InvGate, la fecha de envío,
+el mensaje exacto y el archivo que enviaste (hasta 10 MB). El enlace del ticket es opcional.
+Los tres elementos se guardan juntos: si no se puede guardar el archivo o el historial,
+no queda un pedido incompleto. La ficha conserva una constancia original con número,
+fecha, mensaje y descarga del archivo; el seguimiento posterior se guarda por separado.
+El mensaje mantiene sus saltos de línea y espacios. Los borradores siguen disponibles.
+
+
+## Registrar un caso después de analizar Mora
+
+Ejecutá Controles SGA y descargá el archivo para Sistemas. Analizá y completá los importes a corregir en tu Excel. Luego abrí Casos para crear un borrador o registrar el pedido enviado, adjuntar el archivo y guardar el mensaje y el número de InvGate.
+
+## Casos desde su propia solapa
+
+La creación y el registro de pedidos se realizan únicamente desde Casos, con Crear borrador o Registrar pedido enviado. Allí se guardan el mensaje, el archivo y el número de ticket. Resultados y Mi cierre conservan las herramientas de revisión, observaciones, originales y exportación; no incluyen acciones de crear, generar ni vincular casos. Los casos existentes siguen disponibles con sus archivos y referencias.
+
+### Extracto original de los casos
+
+En los casos anteriores con facturas seleccionadas en Controles SGA, quedó guardado
+un Excel con las líneas originales de esas facturas y sus imputaciones. Se conservan
+las columnas, los valores y los formatos de las celdas, sin agregar resaltados ni
+correcciones. La hoja Referencia del origen identifica el archivo, la hoja y las filas
+originales. En Casos, usá Descargar extracto original para enviarlo a Sistemas.
+Para un caso anterior que tenga filas seleccionadas, Guardar extracto original agrega
+este respaldo mientras siga disponible la cuenta corriente de entrada. No incluye la
+cuenta corriente completa de la empresa. El archivo guardado permanece aunque después
+se limpie la ejecución.
+
+
+### Ver los originales antes de crear un caso
+
+En Resultados, el botón Ver de la columna Origen abre el detalle original de esa fila.
+También podés tildar varias filas, incluso de distintas páginas, y tocar Ver origen.
+La ventana muestra las diferencias seleccionadas y permite recorrer los originales de
+SGA y ERP por archivo, con páginas de 100 líneas, y descargar el respaldo.
+La selección no cambia al recorrer el detalle. Se conserva en el caso una copia del
+respaldo mostrado; los datos y formatos de las celdas originales no se corrigen.
+
+En Conciliación general se usa la trazabilidad de la corrida para identificar los
+registros de SGA y ERP. Las facturas identificadas en SGA se amplían a sus imputaciones,
+incluso en otros tramos, sin mezclar fondo ni empresa. Las diferencias sólo de ERP
+muestran sus registros de ERP, sin inventar una factura de SGA. En Controles SGA se
+mantiene la misma identificación por fondo, empresa y factura, o por aporte cuando
+corresponde. En cheques se muestran los registros de los ID seleccionados de ambos
+sistemas, conservando los duplicados que existan en el origen. En Mora, las tablas de
+respaldo permiten seleccionar líneas individuales; al seleccionar un total se muestra
+el respaldo completo que forma ese saldo, con un aviso en pantalla. Los resúmenes sin
+comprobantes individuales no se convierten en diferencias ni generan facturas ficticias.
+
+Si faltan archivos o trazabilidad se solicita volver a ejecutar el control. No se guarda
+un respaldo parcial. Los casos anteriores con filas seleccionadas también permiten
+Guardar extracto original si conservan el origen. Esta función no modifica los cálculos
+ni las reglas de conciliación de los motores.
+
+
+### Editar observaciones dentro de la fila
+
+La columna de observaciones de todos los controles permite Agregar o Editar la nota
+sin salir de la fila. También se puede tocar el texto. Guardar confirma el cambio y
+Cancelar conserva el texto anterior. Enter guarda, Mayús+Enter agrega un salto de línea
+y Esc cancela. Para borrar una observación, dejá el campo vacío y guardá. El límite es
+2.000 caracteres; si falla el guardado, el borrador permanece para reintentarlo.
+
+La edición individual no marca la fila como revisada, no altera las casillas tildadas
+ni reemplaza las notas generadas por el control. Las tablas informativas también admiten
+observaciones, sin sumarlas a la revisión. Sus notas se incluyen en Excel y PDF cuando
+existen, sin agregar una columna de estado de revisión. Las notas de la corrida siguen
+separadas bajo Observaciones y las notas personales bajo Observación de la revisión,
+cuando el resultado ya trae una columna Observaciones.
+
+
+## Mi cierre: trabajo diario y recuperación (2026-11-27)
+
+Mi cierre reúne las diferencias de la última corrida válida de cada control, tabla y
+fondo. Un borrador o una corrida fallida no reemplaza el último resultado operativo.
+Permite buscar por comprobante, cliente, responsable o ticket, filtrar por control,
+estado y comparación, y recorrer páginas de hasta 100 pendientes. Los estados son
+Sin analizar, En análisis, Enviado, Esperando respuesta, Pendiente de validar, Validado
+y No corresponde. La ficha guarda notas del seguimiento, próxima acción, responsable
+y evidencia de validación, con control de ediciones simultáneas e historial.
+
+La comparación usa la clave de negocio de cada control, dentro del mismo cierre y
+fondo. Distingue nuevas, persistentes, reaparecidas y diferencias que dejaron de
+aparecer. Las desaparecidas permanecen pendientes de validar aunque se ejecuten más
+versiones. Validar exige dejar constancia de la revisión; no corresponde exige un motivo.
+Una diferencia modificada requiere nuevo análisis. Una validación de una diferencia
+que aún persiste se vuelve a revisar si cambia la corrida. No se cierra un caso ni se
+modifican los cálculos por el solo hecho de desaparecer una diferencia.
+
+Se avisa si un mismo comprobante aparece con clientes distintos. El aviso solicita
+revisar la identificación: no afirma que sea un error ni compensa importes entre
+clientes. También se mantienen los motivos y las marcas del control original.
+
+La ficha muestra comprobante, cliente, saldos y motivo, con tres solapas: Movimientos,
+Mi análisis y Caso a Sistemas. Movimientos presenta fecha, comprobante, concepto/estado
+e importe; los originales completos y su descarga siguen disponibles. Las notas de
+seguimiento son independientes de las observaciones editables de la tabla. Las versiones
+históricas se identifican y la validación se realiza sobre el resultado operativo.
+
+Los casos se vinculan por cierre, fondo, control y clave de negocio, incluso si cambia
+la posición de la fila en una nueva versión. Se muestran el ticket, el estado y los días
+desde el registro o envío. Crear un pedido sobre un comprobante/control que ya tiene
+un caso abierto remite al caso existente, en vez de duplicarlo. Un caso cerrado o que
+no corresponde no impide documentar un pedido nuevo. La conexión con InvGate sigue
+siendo manual: el sistema no envía pedidos ni consulta estados externos.
+
+Actualizar archivos crea una nueva versión. Reemplazar guarda primero una copia del
+cierre, selecciona el archivo nuevo sólo si corresponde a la entrada y conserva el
+archivo original para las versiones anteriores. Vaciar archivos y versiones también
+crea primero una copia verificada. Si la copia falla, no se vacía el cierre. Restaurar
+recupera los archivos, las versiones, la revisión y el análisis del cierre; antes guarda
+el estado actual. Los casos y adjuntos actuales no se reemplazan. Las copias se guardan
+en datos/respaldos y se pueden descargar. Antes de borrar una versión desde Historial
+se guarda también una copia del cierre.
+
+Configuración > Mi cierre permite desactivar la vista nueva y volver a la vista clásica,
+sin borrar análisis ni casos. Los resultados originales conservan su formato.
+Para volver al programa anterior completo, cerrá la herramienta y usá la opción
+Volver al programa anterior de la copia previa. Se guarda primero el programa actual;
+los datos y los casos se conservan.
+
+
+En Resultados, el botón junto al comprobante copia su número para buscarlo en el otro sistema. Tus notas aparecen bajo Mi observación, con filtro en el encabezado y un lápiz para editar; las automáticas se llaman Observaciones del sistema. La conciliación completa la identificación del cliente cuando otros movimientos del mismo cliente y fondo la informan de manera única.
+
+
+En Historial de casos podés buscar por comprobante, CUIT, razón social y número de ticket, y filtrar desde cada encabezado. Un caso con varios comprobantes ocupa varias filas con el mismo número de caso. Tus observaciones de Resultados también se ven y se buscan en Mi cierre: una factura que estaba Sin analizar pasa a En análisis al tener tu observación. Esto no la marca como validada ni reemplaza un estado posterior.
+
+
+## Espacio de trabajo e historial de análisis (27/11/2026)
+
+Resultados muestra un resumen. Mi cierre reutiliza la tabla original y permite analizar, editar Mi observación, revisar u omitir filas, ver originales y exportar. Los casos se crean y registran desde su propia solapa. El estado del análisis, la comparación y la búsqueda de arriba se aplican también al filtro de columnas y a la exportación de la vista. Resultado completo permite consultar todas las tablas del control, incluidas las informativas. Más acciones ofrece exportación completa, resultado final y traslado de la revisión anterior.
+
+Guardar análisis registra una etapa con nombre y comentario: Preanálisis, Cierre o Seguimiento. Crea primero un respaldo verificado y guarda una copia de las observaciones, revisión, seguimiento y casos de ese momento. Si falla el respaldo no registra una etapa. El trabajo puede continuar; cada etapa anterior queda de sólo lectura, con búsqueda y descarga en Excel, además de su respaldo recuperable. Abrir el historial no restaura ni pisa el cierre actual. La revisión de una fila y el estado del análisis siguen siendo datos distintos; una observación personal o una fila revisada implican En análisis mientras no exista un estado posterior. La vista clásica conserva las pantallas anteriores.

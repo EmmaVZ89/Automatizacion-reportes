@@ -41,6 +41,8 @@ los motores de cada reporte tienen sus reglas en `docs/reglas/<reporte>.md`.
 
 ## Volumen
 
+- Los originales de casos usan `indice_original`: una lectura inicial por entrada/hoja y consultas indexadas por fondo, cliente, factura, imputación, aporte, cheque o fila. La copia conserva los valores tipados y estilos, valida el tamaño y fecha de la entrada y se publica sólo al terminar. Las consultas no toman el candado global de casos. `filas-originales-*.sqlite` es reconstruible y se excluye de los respaldos igual que las copias de origen existentes. Prueba sintética: 25.000 movimientos, preparación 2,25 s; otra factura sobre esa copia, 0,004 s (27/11/2026; los tiempos dependen del equipo y archivo).
+
 - Una hoja de Excel tiene hasta `MAX_FILAS_EXCEL` filas; lo que no entra sigue en "Nombre (2)", "(3)"… con el mismo
   encabezado (`_comun/xlsx_escritura.escribir_libro`, `nombre_de_hoja`), y `importar_cierre` las junta.
 - Un cambio que afecte volumen se prueba con datos sintéticos grandes (02/11/2026: 1.060.000 comprobantes, con el
@@ -66,3 +68,69 @@ los motores de cada reporte tienen sus reglas en `docs/reglas/<reporte>.md`.
   legado con archivos reales y salen con 0 o 1; `cambios_conciliacion.py` explica las diferencias acordadas de la
   conciliación; `empaquetar.py` arma el ZIP de entrega (no lleva datos, tests, legado ni el `.venv`).
 - Una herramienta nueva lleva su test en `tests/` con datos sintéticos, y su comando en "Comandos" de `AGENTS.md`.
+
+
+## Mi cierre: trabajo diario y recuperación (2026-11-27)
+
+Mi cierre reúne las diferencias de la última corrida válida de cada control, tabla y
+fondo. Un borrador o una corrida fallida no reemplaza el último resultado operativo.
+Permite buscar por comprobante, cliente, responsable o ticket, filtrar por control,
+estado y comparación, y recorrer páginas de hasta 100 pendientes. Los estados son
+Sin analizar, En análisis, Enviado, Esperando respuesta, Pendiente de validar, Validado
+y No corresponde. La ficha guarda notas del seguimiento, próxima acción, responsable
+y evidencia de validación, con control de ediciones simultáneas e historial.
+
+La comparación usa la clave de negocio de cada control, dentro del mismo cierre y
+fondo. Distingue nuevas, persistentes, reaparecidas y diferencias que dejaron de
+aparecer. Las desaparecidas permanecen pendientes de validar aunque se ejecuten más
+versiones. Validar exige dejar constancia de la revisión; no corresponde exige un motivo.
+Una diferencia modificada requiere nuevo análisis. Una validación de una diferencia
+que aún persiste se vuelve a revisar si cambia la corrida. No se cierra un caso ni se
+modifican los cálculos por el solo hecho de desaparecer una diferencia.
+
+Se avisa si un mismo comprobante aparece con clientes distintos. El aviso solicita
+revisar la identificación: no afirma que sea un error ni compensa importes entre
+clientes. También se mantienen los motivos y las marcas del control original.
+
+La ficha muestra comprobante, cliente, saldos y motivo, con tres solapas: Movimientos,
+Mi análisis y Caso a Sistemas. Movimientos presenta fecha, comprobante, concepto/estado
+e importe; los originales completos y su descarga siguen disponibles. Las notas de
+seguimiento son independientes de las observaciones editables de la tabla. Las versiones
+históricas se identifican y la validación se realiza sobre el resultado operativo.
+
+Los casos se vinculan por cierre, fondo, control y clave de negocio, incluso si cambia
+la posición de la fila en una nueva versión. Se muestran el ticket, el estado y los días
+desde el registro o envío. Crear un pedido sobre un comprobante/control que ya tiene
+un caso abierto remite al caso existente, en vez de duplicarlo. Un caso cerrado o que
+no corresponde no impide documentar un pedido nuevo. La conexión con InvGate sigue
+siendo manual: el sistema no envía pedidos ni consulta estados externos.
+
+Actualizar archivos crea una nueva versión. Reemplazar guarda primero una copia del
+cierre, selecciona el archivo nuevo sólo si corresponde a la entrada y conserva el
+archivo original para las versiones anteriores. Vaciar archivos y versiones también
+crea primero una copia verificada. Si la copia falla, no se vacía el cierre. Restaurar
+recupera los archivos, las versiones, la revisión y el análisis del cierre; antes guarda
+el estado actual. Los casos y adjuntos actuales no se reemplazan. Las copias se guardan
+en datos/respaldos y se pueden descargar. Antes de borrar una versión desde Historial
+se guarda también una copia del cierre.
+
+Configuración > Mi cierre permite desactivar la vista nueva y volver a la vista clásica,
+sin borrar análisis ni casos. El seguimiento usa seguimiento_cierre.json y un índice
+reconstruible en datos/mesa_cierre; los resultados originales conservan su formato.
+Las copias del programa anterior se pueden verificar y restaurar con
+herramientas/restaurar_programa.py. La restauración del programa requiere cerrar la
+herramienta, guarda el programa actual y no reemplaza los datos ni los casos.
+
+
+## Preparación de casos sin bloquear consultas (27/11/2026)
+
+El armado del Excel y del extracto se realiza fuera del candado de Casos. El guardado final mantiene el candado, vuelve a comprobar duplicados y usa escritura atómica. Guardar extracto toma una copia, prepara fuera del candado y comprueba de nuevo la versión antes de adjuntar; una edición simultánea se rechaza. Reiniciar devuelve la instancia en su respuesta y no depende de consultar antes el estado general.
+
+
+## Espacio de trabajo e historial de análisis (27/11/2026)
+
+Resultados muestra un resumen. Mi cierre reutiliza la tabla original y permite analizar, editar Mi observación, revisar u omitir filas, ver originales, crear o vincular casos y exportar. El estado del análisis, la comparación y la búsqueda de arriba se aplican también al filtro de columnas y a la exportación de la vista. Resultado completo permite consultar todas las tablas del control, incluidas las informativas. Más acciones ofrece exportación completa, resultado final y traslado de la revisión anterior.
+
+Guardar análisis registra una etapa con nombre y comentario: Preanálisis, Cierre o Seguimiento. Crea primero un respaldo verificado y guarda una copia de las observaciones, revisión, seguimiento y casos de ese momento. Si falla el respaldo no registra una etapa. El trabajo puede continuar; cada etapa anterior queda de sólo lectura, con búsqueda y descarga en Excel, además de su respaldo recuperable. Abrir el historial no restaura ni pisa el cierre actual. La revisión de una fila y el estado del análisis siguen siendo datos distintos; una observación personal o una fila revisada implican En análisis mientras no exista un estado posterior. La vista clásica conserva las pantallas anteriores.
+
+La escritura atómica reintenta hasta cinco veces adicionales únicamente los bloqueos transitorios de Windows al reemplazar el archivo (5/32/33), con espera total menor a un segundo. No reescribe el contenido durante los intentos ni elimina el original; otros errores se propagan y un bloqueo persistente sigue avisando del fallo.

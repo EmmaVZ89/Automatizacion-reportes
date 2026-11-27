@@ -13,6 +13,9 @@
     { nombre: 'Exportar', icono: 'i-bajar', ayuda: 'exportar' },
   ];
   const estado = { app: null, conf: null, vista: null, w: null, fuente: null, sondeo: null, sello: 0, cargas: 0 };
+  const mesaActiva=()=>!estado.conf||estado.conf.mesaCierre!==false;
+  const ESTADOS_PENDIENTE={sin_analizar:'Sin analizar',en_analisis:'En análisis',enviado:'Enviado a Sistemas',esperando_respuesta:'Esperando respuesta',pendiente_validar:'Pendiente de validar',validado:'Validado',no_corresponde:'No corresponde'};
+  const CAMBIOS_PENDIENTE={nueva:'Nueva',persiste:'Persiste',reaparecida:'Reapareció',desaparecida:'Ya no aparece: validar',informativa:'Dato de respaldo'};
   const SVG = 'http://www.w3.org/2000/svg';
 
   // ---------------------------------------------------------------- utilidades
@@ -123,7 +126,7 @@
     const tipo = r.headers.get('Content-Type') || '';
     const datos = tipo.includes('json') ? await r.json() : await r.text();
     if (r.status === 403) revisarConexion();  // la herramienta se volvió a abrir: esta pestaña quedó con la sesión vieja
-    if (!r.ok) { const e = new Error((datos && datos.error) || `Error ${r.status}`); e.status = r.status; throw e; }
+    if (!r.ok) { const e = new Error((datos && datos.error) || `Error ${r.status}`); e.status = r.status; e.casos=datos&&datos.casos; throw e; }
     return datos;
   }
 
@@ -512,10 +515,10 @@
       ['p', 'Cada tabla del reporte se revisa acá adentro, sin abrir Excel.'],
       ['ul', ['A la izquierda, las tablas de cada Excel del reporte van bajo su título (por ejemplo, Control Netos Impuestos con MORA, Mes en curso e Histórico). Tocá el título para abrirlas o cerrarlas.', 'Hacé clic en una fila (o en varias) y usá "Revisada" u "Omitir". "Pendiente" deshace la marca.', 'Escribí una observación y guardala para las filas marcadas, o hacé doble clic en la columna de observaciones de una fila.', '"Para revisar" muestra sólo las filas que hay que mirar (en la conciliación, las que no dan COINCIDE). Las demás están en "Todas" con la marca "No requiere" y no cuentan como pendientes.', 'Buscá, filtrá por estado y ordená tocando el título de cada columna.', 'Lo que marques se guarda solo y pasa a la próxima versión del mismo mes. Con "Traer la revisión del cierre anterior" recuperás lo que ya habías omitido el mes pasado.']],
       ['p', 'Tu vista de la tabla:'],
-      ['ul', ['El embudo de cada título filtra como en Excel. En las columnas de texto tildás los valores: la lista muestra lo que queda con los otros filtros y se puede buscar escribiendo. En los importes elegís una condición: distinto de cero, igual, mayor, menor o entre dos valores. Los filtros activos se ven arriba de la tabla y se quitan con la cruz.', '"Columnas" elige qué columnas ver y en qué orden. También podés arrastrar el título de una columna para moverla. La vista queda guardada para ese reporte.', 'El botón "Exportar" de la barra de la tabla baja un Excel con todas las filas del filtro elegido (no sólo la página que estás viendo), con tus columnas en tu orden.', 'En la conciliación, el botón verde de cada fila baja un Excel con las filas de SGA y de ERP que la forman, con las columnas del archivo original. En Control Netos Impuestos baja la fila del histórico de SGA con las celdas a completar o corregir en anaranjado, como en pantalla. La primera vez tarda alrededor de un minuto en prepararse.']],
+      ['ul', ['El embudo de cada título filtra como en Excel. En las columnas de texto tildás los valores: la lista muestra lo que queda con los otros filtros y se puede buscar escribiendo. En los importes elegís una condición: distinto de cero, igual, mayor, menor o entre dos valores. Los filtros activos se ven arriba de la tabla y se quitan con la cruz.', '"Columnas" elige qué columnas ver y en qué orden. También podés arrastrar el título de una columna para moverla. La vista queda guardada para ese reporte.', 'El botón "Exportar este resultado" de cada tabla abre sus propias opciones de filas, revisión y columnas para Excel o PDF. Parte del filtro actual y también permite descargar la tabla completa. El pedido para Sistemas está disponible en Netos e impuestos MORA.', 'En la conciliación, el botón verde de cada fila baja un Excel con las filas de SGA y de ERP que la forman, con las columnas del archivo original. En Control Netos Impuestos baja la fila del histórico de SGA con las celdas a completar o corregir en anaranjado, como en pantalla. La primera vez tarda alrededor de un minuto en prepararse.']],
     ] },
     exportar: { titulo: 'Paso 5: Exportar', icono: 'i-bajar', partes: [
-      ['p', 'Armás el Excel que necesitás en lugar de bajar todo el reporte:'],
+      ['p', 'Elegís qué incluir en un Excel o en un PDF para auditoría. Para el PDF, tocá Exportar a PDF y elegí Guardar como PDF como destino.'],
       ['ul', ['Qué filas: las que hay que revisar, todas, o sólo algunos valores del resultado (por ejemplo, DIFERENCIA).', 'Qué estado de revisión: pendientes, revisadas u omitidas, y si querés sólo las que tienen observación.', 'Qué columnas: las de tu vista de Resultados, en tu orden, o todas. Podés sumar la hoja Resumen al principio.', 'Antes de bajarlo te dice cuántas filas va a tener.']],
       ['ul', ['"Libros completos del reporte" baja el libro entero con todas sus solapas y tu revisión, por si lo necesitás así.', 'Marcá la versión como "resultado final del cierre" cuando ya esté revisada: así queda registrada en el historial.']],
     ] },
@@ -616,7 +619,7 @@
   $('#velo-cajon').addEventListener('click', cerrarAyuda);
 
   function acercaDe() {
-    dialogo({ titulo: 'Reportes de cierre', texto: `Versión ${estado.app ? estado.app.version : ''}. Reúne los controles del cierre mensual: corre los mismos programas de siempre, guía cada reporte paso a paso y guarda la revisión y el historial en esta PC.`, boton: 'Cerrar', cancelar: null, tono: 'info' });
+    dialogo({ titulo: 'Reportes de cierre', texto: `Versión ${estado.app ? estado.app.version : ''}. Reúne los controles del cierre mensual: corre los mismos programas de siempre, guía cada reporte paso a paso y guarda la revisión y el historial en esta PC. Creada por Fabiola Catalán Rivas.`, boton: 'Cerrar', cancelar: null, tono: 'info' });
   }
 
   // ---------------------------------------------------------------- bienvenida
@@ -624,12 +627,12 @@
     const s = svg('svg', { viewBox: '0 0 160 124', class: 'ilustracion-guia', 'aria-hidden': 'true' });
     s.appendChild(svg('circle', { cx: '80', cy: '64', r: '58', class: 'ilu-fondo' }));
     if (tipo === 0) {
-      s.append(svg('rect', { x: '44', y: '26', width: '72', height: '70', rx: '10', class: 'ilu-papel' }), svg('rect', { x: '44', y: '26', width: '72', height: '20', rx: '10', class: 'ilu-naranja' }),
-        svg('rect', { x: '44', y: '38', width: '72', height: '8', class: 'ilu-naranja' }), svg('rect', { x: '58', y: '18', width: '6', height: '16', rx: '3', class: 'ilu-acento' }), svg('rect', { x: '96', y: '18', width: '6', height: '16', rx: '3', class: 'ilu-acento' }),
+      s.append(svg('rect', { x: '44', y: '26', width: '72', height: '70', rx: '10', class: 'ilu-papel' }), svg('rect', { x: '44', y: '26', width: '72', height: '20', rx: '10', class: 'ilu-menta' }),
+        svg('rect', { x: '44', y: '38', width: '72', height: '8', class: 'ilu-menta' }), svg('rect', { x: '58', y: '18', width: '6', height: '16', rx: '3', class: 'ilu-acento' }), svg('rect', { x: '96', y: '18', width: '6', height: '16', rx: '3', class: 'ilu-acento' }),
         svg('circle', { cx: '80', cy: '71', r: '16', class: 'ilu-ok' }), svg('path', { d: 'M72 71l6 6 11-12', class: 'ilu-tilde' }));
     } else if (tipo === 1) {
       const pos = [[34, 30], [86, 30], [34, 70], [86, 70]];
-      pos.forEach(([x, y], i) => s.append(svg('rect', { x: String(x), y: String(y), width: '42', height: '30', rx: '8', class: 'ilu-papel' }), svg('rect', { x: String(x + 8), y: String(y + 8), width: '14', height: '14', rx: '4', class: i % 2 ? 'ilu-naranja' : 'ilu-acento' }), svg('rect', { x: String(x + 25), y: String(y + 11), width: '10', height: '3', rx: '1.5', class: 'ilu-gris' }), svg('rect', { x: String(x + 25), y: String(y + 17), width: '7', height: '3', rx: '1.5', class: 'ilu-gris' })));
+      pos.forEach(([x, y], i) => s.append(svg('rect', { x: String(x), y: String(y), width: '42', height: '30', rx: '8', class: 'ilu-papel' }), svg('rect', { x: String(x + 8), y: String(y + 8), width: '14', height: '14', rx: '4', class: i % 2 ? 'ilu-menta' : 'ilu-acento' }), svg('rect', { x: String(x + 25), y: String(y + 11), width: '10', height: '3', rx: '1.5', class: 'ilu-gris' }), svg('rect', { x: String(x + 25), y: String(y + 17), width: '7', height: '3', rx: '1.5', class: 'ilu-gris' })));
     } else if (tipo === 2) {
       s.appendChild(svg('path', { d: 'M30 64h100', class: 'ilu-trazo' }));
       [30, 55, 80, 105, 130].forEach((x, i) => s.appendChild(svg('circle', { cx: String(x), cy: '64', r: i === 2 ? '15' : '10', class: i < 2 ? 'ilu-ok' : i === 2 ? 'ilu-acento' : 'ilu-papel' })));
@@ -732,13 +735,14 @@
   function enrutar() {
     const partes = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
     const vista = partes[0] || 'inicio';
-    marcarNav({ inicio: 'inicio', cierres: 'cierres', cierre: 'cierres', ejecucion: 'cierres', facturas: 'facturas', historial: 'historial', configuracion: 'inicio' }[vista]);
+    marcarNav({ inicio: 'inicio', cierres: 'cierres', cierre: 'cierres', ejecucion: 'cierres', facturas: 'facturas', historial: 'historial', casos: 'casos', pendientes:'pendientes', configuracion: 'inicio' }[vista]);
+    for(const nav of document.querySelectorAll('[data-nav="pendientes"]'))nav.classList.toggle('oculto',!mesaActiva());
     estado.vista = { nombre: vista, partes };
     detenerSondeo();
     soltarCabecera();
     cerrarPopoverFiltro();
     cerrarMenu();
-    const r = { inicio: () => vistaInicio(), cierres: () => vistaInicio(true), cierre: () => vistaCierre(partes[1]), ejecucion: () => vistaEjecucion(partes[1], partes[2]), facturas: vistaFacturas, historial: vistaHistorial, configuracion: async () => { history.replaceState(null, '', '#/inicio'); await vistaInicio(); await abrirConfiguracion(); } }[vista];
+    const r = { inicio: () => vistaInicio(), cierres: () => vistaInicio(true), cierre: () => vistaCierre(partes[1]), ejecucion: () => vistaEjecucion(partes[1], partes[2]), facturas: vistaFacturas, historial: vistaHistorial, casos: () => vistaCasos(partes[1]), pendientes:()=>vistaPendientes(partes[1]), configuracion: async () => { history.replaceState(null, '', '#/inicio'); await vistaInicio(); await abrirConfiguracion(); } }[vista];
     return (r || vistaInicio)().catch(avisarError);
   }
   // Vacía #vista para la pantalla nueva y le da su ancho recién ahora, junto con el contenido nuevo (si se hacía al
@@ -919,7 +923,7 @@
       contenedor.appendChild(el('div', { class: 'encabezado entrar' }, el('div', null, el('h1', null, 'Cierres'),
         el('div', { class: 'sub' }, 'Cada cierre agrupa los reportes de un mes. Entrá a uno para correr sus reportes o ver sus resultados.'))));
     } else if (!enCurso) {
-      contenedor.appendChild(el('section', { class: 'hero' }, el('div', { class: 'hero-cuadricula' }), el('div', { class: 'hero-brillo' }),
+      contenedor.appendChild(el('section', { class: 'hero' }, el('div', { class: 'hero-trama' }), el('div', { class: 'hero-brillo' }),
         el('div', { class: 'hero-texto' },
           el('span', { class: 'hero-etiqueta' }, icono('i-chispa'), cierres.length ? 'Todo al día' : 'Para empezar'),
           el('h1', null, cierres.length ? `Empezá el cierre de ${periodoLargo(actual).toLowerCase()}` : 'Empezá tu primer cierre'),
@@ -934,7 +938,7 @@
       const bajada = res.sinCorrer === res.total ? 'Todavía no corriste ningún reporte de este cierre. Empezá por el que tengas los archivos listos.'
         : res.finales === res.total ? 'Todos los reportes tienen su resultado final. El cierre está completo.'
         : `Faltan ${res.total - listos === 1 ? 'un reporte' : (res.total - listos) + ' reportes'} por correr` + (res.pendientesRev ? (res.pendientesRev === 1 ? ' y hay una fila pendiente de revisar.' : ` y hay ${n(res.pendientesRev)} filas pendientes de revisar.`) : '.');
-      contenedor.appendChild(el('section', { class: 'hero' }, el('div', { class: 'hero-cuadricula' }), el('div', { class: 'hero-brillo' }),
+      contenedor.appendChild(el('section', { class: 'hero' }, el('div', { class: 'hero-trama' }), el('div', { class: 'hero-brillo' }),
         el('div', { class: 'hero-texto' },
           el('span', { class: 'hero-etiqueta' }, icono('i-calendario'), 'Cierre en curso'),
           el('h1', null, periodoLargo(enCurso.periodo)),
@@ -1008,7 +1012,7 @@
     ];
     const listos = res.finales + res.terminados;
     main.appendChild(el('div', { class: 'migas' }, el('a', { href: '#/cierres' }, 'Cierres'), icono('i-der'), el('span', null, periodoLargo(c.periodo))));
-    main.appendChild(el('section', { class: 'hero entrar' }, el('div', { class: 'hero-cuadricula' }), el('div', { class: 'hero-brillo' }),
+    main.appendChild(el('section', { class: 'hero entrar' }, el('div', { class: 'hero-trama' }), el('div', { class: 'hero-brillo' }),
       el('div', { class: 'hero-texto' },
         el('span', { class: 'hero-etiqueta' }, icono(c.cerrado ? 'i-check-circulo' : 'i-calendario'), c.importado ? 'Cierre importado (sólo para ver)' : c.cerrado ? 'Cierre completo' : 'Cierre en curso'),
         el('h1', null, periodoLargo(c.periodo)),
@@ -1038,11 +1042,11 @@
       if (info.final) estadoFila.appendChild(el('span', { class: 'chip acento' }, icono('i-bandera'), info.final.version === u.version ? 'Resultado final' : `Final: versión ${info.final.version}`));
     }
     const abrir = (e, paso) => { location.hash = '#/ejecucion/' + encodeURIComponent(e.id) + (paso ? '/' + paso : ''); };
-    const nueva = async base => {
+    const nueva = async (base,actualizarArchivos=false) => {
       try {
         const e = await api('POST', '/api/ejecuciones', { cierre: c.id, reporte: r.codigo, variante: variante ? variante.valor : undefined });
         if (base) await api('PATCH', '/api/ejecuciones/' + encodeURIComponent(e.id), { entradas: base.entradas || {}, parametros: base.parametros || {} });
-        abrir(e, base ? '2' : '1');
+        abrir(e, base&&!actualizarArchivos ? '2' : '1');
       } catch (err) { avisarError(err); }
     };
     let principal = null;
@@ -1053,6 +1057,7 @@
     else if (u.estado === 'corriendo' || u.estado === 'esperando') principal = btn(u.estado === 'esperando' ? 'Ver qué necesita' : 'Ver el avance', () => abrir(u, '3'), 'primario', { icono: u.estado === 'esperando' ? 'i-mano' : 'i-reloj' });
     else if (u.estado === 'ok') { principal = btn('Revisar resultados', () => abrir(u, '4'), 'primario', { icono: 'i-tabla' }); secundarios.push(btn('Correr de nuevo', () => nueva(u), 'fantasma chico', { icono: 'i-refrescar' })); }
     else { principal = btn('Volver a correr', () => nueva(u), 'primario', { icono: 'i-refrescar' }); secundarios.push(btn('Ver qué pasó', () => abrir(u, '3'), 'fantasma chico', { icono: 'i-info' })); }
+    if(mesaActiva()&&u&&u.estado==='ok'&&!c.importado)secundarios.push(btn('Actualizar archivos',()=>nueva(u,true),'fantasma chico',{icono:'i-carpeta'}));
     tarjeta.append(el('div', { class: 'cabeza' }, tileReporte(r), el('div', null, el('h3', null, r.nombre), variante ? chipVariante(variante, 'en-tarjeta') : null,
       el('div', { class: 'desc' }, variante ? `Conciliación de ${variante.titulo}: el histórico de SGA es el mismo; el ERP, el de este fondo.` : r.descripcion))), estadoFila);
     if (u && u.estado === 'ok') {
@@ -1234,6 +1239,25 @@
     };
     const botonQuitar = a => el('button', { type: 'button', class: 'btn fantasma icono chico quitar-archivo', title: 'Quitar del cierre', 'aria-label': 'Quitar ' + a.nombre,
       onclick: ev => { ev.preventDefault(); ev.stopPropagation(); quitarArchivo(a); } }, icono('i-basura'));
+    const reemplazarArchivo=(ent,anterior)=>{
+      const entrada=el('input',{type:'file',accept:'.xlsx,.xlsm','aria-label':'Elegir archivo que reemplaza a '+anterior.nombre});
+      entrada.addEventListener('change',async()=>{
+        const f=entrada.files[0];if(!f)return;
+        const r=await tareas.correr({clave:'reemplazar:'+anterior.id,titulo:'Guardando copia y actualizando el archivo'},async()=>{
+          await api('POST',`/api/cierres/${encodeURIComponent(cierre.id)}/respaldo`,{motivo:'Antes de reemplazar '+anterior.nombre});
+          const nuevo=await subirArchivo(cierre.id,f,()=>{});
+          if(nuevo.tipo!==ent.tipo)throw new Error('El archivo nuevo no corresponde a esta entrada. El archivo anterior sigue seleccionado.');
+          return nuevo;
+        });
+        if(!r)return;
+        const antes=new Set(seleccion[ent.clave]);seleccion[ent.clave].delete(anterior.id);seleccion[ent.clave].add(r.id);
+        try{
+          const entradas=Object.fromEntries(Object.entries(seleccion).map(([k,s])=>[k,[...s]]));
+          await api('PATCH','/api/ejecuciones/'+w.e.id,{entradas});w.e.entradas=entradas;recienSubidos.add(r.id);
+          await recargar();aviso('Archivo actualizado en esta versión. Las versiones anteriores conservan su archivo original.','ok');
+        }catch(err){seleccion[ent.clave]=antes;avisarError(err);}
+      });entrada.click();
+    };
     const subir = async (ent, archivos, barra) => {
       for (const f of archivos) {
         const clave = `subida:${cierre.id}:${f.name}:${f.size}`;
@@ -1298,6 +1322,7 @@
           const casilla = el('input', { type: 'checkbox', checked: sel.has(a.id), disabled: !editable, 'aria-label': 'Usar ' + a.nombre, onchange: ev => { if (ev.target.checked) sel.add(a.id); else sel.delete(a.id); pintar(); } });
           listaArchivos.appendChild(el('label', { class: 'archivo' + (sel.has(a.id) ? ' elegido' : '') + (recienSubidos.has(a.id) ? ' nuevo' : '') }, casilla, el('span', { class: 'icono-archivo' }, icono('i-planilla')),
             el('span', { class: 'datos' }, el('span', { class: 'nombre' }, a.nombre), el('span', { class: 'detalle' }, detalle), a.aviso ? el('span', { class: 'detalle advertencia' }, a.aviso) : null),
+            editable&&mesaActiva()?el('button',{type:'button',class:'btn fantasma chico',onclick:ev=>{ev.preventDefault();ev.stopPropagation();reemplazarArchivo(ent,a);}},'Reemplazar'):null,
             editable ? botonQuitar(a) : null));
         }
         if (editable) {
@@ -1660,6 +1685,7 @@
   // filtro de encabezado se calcula con los demás filtros, como en Excel).
   function consultaGrilla(g, sin = null) {
     const q = new URLSearchParams({ filtro: g.filtro || '', columna: g.columna || '' });
+    if(g.mesa){q.set('mesa','1');q.set('mesaEstado',g.mesa.estado||'pendientes');q.set('mesaCambio',g.mesa.cambio||'');q.set('mesaBuscar',g.mesa.buscar||'');}
     if (g.estado === 'revisar') q.set('requiere', '1'); else if (g.estado) q.set('estado', g.estado);
     if (g.orden) { q.set('orden', g.orden); q.set('desc', g.desc ? '1' : '0'); }
     const filtros = { ...(g.filtros || {}) };
@@ -1696,7 +1722,7 @@
   }
   function abrirPopoverFiltro(ancla, contenido, columna, etiqueta) {
     cerrarPopoverFiltro();
-    const p = el('div', { class: 'popover-filtro', role: 'dialog', 'aria-label': etiqueta || 'Filtro de ' + columna }, contenido);
+    const p = el('div', { class: 'popover-filtro', role: 'dialog', 'aria-label': etiqueta || 'Filtro de ' + tituloColumna(columna) }, contenido);
     p.dataset.columna = columna;
     p._fuera = ev => { if (!p.contains(ev.target) && !ev.target.closest('.boton-filtro, .en-buscador')) cerrarPopoverFiltro(); };
     p._esc = ev => { if (ev.key === 'Escape') { ev.stopPropagation(); cerrarPopoverFiltro(); } };
@@ -1818,8 +1844,384 @@
     }, `Ya se está armando: ${titulo}. Te aviso cuando esté; lo ves en Tareas.`);
   }
 
+  const tituloColumna = c => c === '_obs' ? 'Mi observación' : c === 'Observaciones' ? 'Observaciones del sistema' : c;
+  const esComprobante = c => ['Comprobante','NumeroFactura','NumeroComprobanteImputacion','Factura','Número de recibo','Número de Recibo global','Subrecibo','Asiento'].includes(c);
+  const etiquetaDatoCopiable = c => {
+    const nombre=String(c).normalize('NFD').replace(/[\u0300-\u036f\s_]/g,'').toLowerCase();
+    return nombre==='cuit' ? 'CUIT' : ['razonsocial','nombredelsocio','nombresocio','socio','empresa'].includes(nombre) ? 'Nombre del socio' : null;
+  };
+  function comprobanteCopiable(valor, etiqueta='Comprobante') {
+    if (valor === null || valor === undefined || String(valor).trim() === '') return '';
+    const texto=String(valor);
+    return el('span',{class:'comprobante-copiable'},el('span',null,texto),
+      btn('',async ev=>{
+        ev.stopPropagation();
+        try { await navigator.clipboard.writeText(texto); aviso(etiqueta+' copiado.','ok',2200); }
+        catch(err) {
+          const entrada=el('input',{class:'entrada-texto',value:texto,readonly:true,'aria-label':etiqueta+' para copiar'});
+          abrirModal({titulo:'Copiar '+etiqueta,cuerpo:el('div',null,el('p',null,'Seleccioná el texto y presioná Ctrl+C para copiarlo.'),entrada)});
+          entrada.focus();entrada.select();
+        }
+      },'fantasma icono chico copiar-comprobante',{icono:'i-copiar',aria:'Copiar '+etiqueta+' '+texto,title:'Copiar '+etiqueta}));
+  }
+  // Fin del comprobante copiable
+
+  function celdaObservacion(fila, guardar) {
+    const celda=el('td',{class:'obs'});
+    let editando=false,guardando=false;
+    const mostrar=()=>{
+      editando=false;limpiar(celda);celda.classList.remove('obs-editando');
+      celda.append(el('div',{class:'obs-vista'},
+        el('span',{class:'obs-texto',title:fila._obs||'Sin observación'},fila._obs||''),
+        btn('',editar,'fantasma icono chico',{icono:'i-lapiz',aria:(fila._obs?'Editar':'Agregar')+' mi observación de esta fila',title:(fila._obs?'Editar':'Agregar')+' mi observación'})));
+    };
+    const editar=()=>{
+      if(editando)return;editando=true;limpiar(celda);celda.classList.add('obs-editando');
+      const entrada=el('textarea',{class:'entrada-texto',rows:'3',maxlength:'2000','aria-label':'Mi observación de esta fila'});
+      entrada.value=fila._obs||'';
+      const cancelar=btn('Cancelar',()=>{if(!guardando)mostrar();},'fantasma chico');
+      const guardarTexto=async()=>{
+        if(guardando)return;
+        const texto=entrada.value;
+        if(texto===(fila._obs||'')){mostrar();return;}
+        guardando=true;entrada.disabled=true;aceptar.disabled=true;cancelar.disabled=true;
+        try{
+          await guardar(texto);fila._obs=texto;mostrar();aviso('Observación guardada.','ok',2600);
+        }catch(err){avisarError(err);}
+        finally{guardando=false;entrada.disabled=false;aceptar.disabled=false;cancelar.disabled=false;if(editando)entrada.focus();}
+      };
+      const aceptar=btn('Guardar',guardarTexto,'primario chico',{icono:'i-check'});
+      entrada.addEventListener('keydown',async ev=>{
+        ev.stopPropagation();
+        if(ev.key==='Escape'){ev.preventDefault();if(!guardando)mostrar();}
+        else if(ev.key==='Enter'&&!ev.shiftKey&&!ev.isComposing){ev.preventDefault();await guardarTexto();}
+      });
+      celda.append(entrada,el('div',{class:'obs-acciones'},aceptar,cancelar),
+        el('span',{class:'muted obs-ayuda'},'Enter: guardar · Mayús+Enter: nueva línea · Esc: cancelar'));
+      celda.scrollIntoView({block:'nearest',inline:'nearest'});
+      entrada.focus({preventScroll:true});entrada.setSelectionRange(entrada.value.length,entrada.value.length);
+    };
+    celda.addEventListener('click',ev=>{ev.stopPropagation();if(!ev.target.closest('button,textarea,input')&&!editando)editar();});
+    celda.addEventListener('dblclick',ev=>{ev.stopPropagation();if(!ev.target.closest('button,textarea,input')&&!editando)editar();});
+    mostrar();return celda;
+  }
+  // Fin de la observación en línea
+
+  function abrirCasoRelacionado(caso){const d=$('#modal');if(d.open)d.close();location.hash='#/casos/'+caso.id;}
+  function contenidoSeguimiento(x,abrir,conEstado=false){
+    if(!x)return el('div',{class:'seguimiento-celda'},el('span',{class:'muted'},'Consultando…'));
+    return el('div',{class:'seguimiento-celda'},
+      conEstado?el('span',{class:'muted'},ESTADOS_PENDIENTE[x.estado]||'Ver análisis'):null,
+      x.casos.length?btn(x.casos[0].numero?'Ticket '+x.casos[0].numero:'Caso guardado',()=>abrirCasoRelacionado(x.casos[0]),'fantasma chico',{icono:'i-mensaje',title:x.casos[0].titulo+' · '+(ESTADOS_CASO[x.casos[0].estado]||x.casos[0].estado)}):btn('Sin caso',abrir,'fantasma chico',{title:ESTADOS_PENDIENTE[x.estado]||'Ver análisis'}),
+      x.alertas.length?btn('',abrir,'fantasma icono chico',{icono:'i-alerta',aria:'Revisar identificación del comprobante',title:x.alertas[0].texto}):null);
+  }
+
+  async function abrirPendiente(x){
+    const datos=await tareas.correr({clave:'ficha-pendiente:'+x.id,titulo:'Abriendo el comprobante'},async()=>{
+      const [e,c,tablas]=await Promise.all([api('GET','/api/ejecuciones/'+x.ejecucionId),api('GET','/api/cierres/'+x.cierreId),api('GET','/api/ejecuciones/'+x.ejecucionId+'/tablas')]);
+      return {e,c,info:tablas.tablas.find(t=>t.tabla===x.tabla)};
+    });
+    if(!datos)return;
+    const w={e:datos.e,cierre:datos.c,reporte:estado.app.reportes.find(r=>r.codigo===x.reporte)||{codigo:x.reporte},tabla:x.tabla,grilla:{seleccion:new Set([x.fila])}};
+    await abrirFicha(w,datos.info,x.fila);
+  }
+
+  async function abrirFicha(w,info,fila){
+    if(document.querySelector('.obs-editando')){aviso('Guardá o cancelá la observación de la fila antes de abrir la ficha.','info');return;}
+    if(!info){aviso('Este resultado ya no está disponible. Actualizá la bandeja.','atencion');return;}
+    const base='/api/ejecuciones/'+encodeURIComponent(w.e.id);
+    const consulta=await tareas.correr({clave:'ficha:'+w.e.id+':'+info.tabla+':'+fila,titulo:'Abriendo la ficha del comprobante'},()=>api('GET',`${base}/seguimiento?tabla=${encodeURIComponent(info.tabla)}&filas=${fila}`));
+    if(!consulta)return;
+    let x=consulta[String(fila)],sucio=false;
+    const datos=(x.solicitada||x).datos;
+    const cuerpo=el('div',{class:'ficha-comprobante'});
+    const paneles={};let activa='movimientos',originales=null;
+    const resumen=el('div',{class:'ficha-resumen'},
+      el('div',null,el('b',null,x.comprobante||info.titulo),el('div',{class:'muted'},(x.cliente?'Cliente '+x.cliente+' · ':'')+(x.variante||'')+' · Versión '+w.e.version)),
+      ...[['Saldo SGA',datos['Saldo SGA']],['Saldo ERP',datos['Saldo ERP']],['Diferencia',datos['Diferencia SGA menos ERP']??datos.Diferencia??(String(datos.Concepto||'').startsWith('Diferencia')?datos.Valor:null)]].map(([titulo,valor])=>el('div',null,el('span',{class:'muted'},titulo),el('strong',null,valor==null?'—':numeroLegible(String(valor))))));
+    cuerpo.append(resumen,el('p',{class:'ficha-motivo'},x.alertas[0]?.texto||datos['Qué hay que corregir']||datos.Motivo||datos.Observaciones||datos.Resultado||'Consultá los movimientos y registrá la próxima acción.'));
+    if(!x.presente)cuerpo.appendChild(el('p',{class:'chip acento'},'Esta diferencia ya no aparece en la última corrida. Falta validar la corrección.'));
+    if(x.versionHistorica)cuerpo.appendChild(el('p',{class:'chip acento'},'Estás viendo una versión anterior. Abrí la última versión desde Mi cierre para validar el resultado actual.'));
+    const tabs=el('div',{class:'segmentado',role:'tablist','aria-label':'Detalle del comprobante'});
+    const mostrar=nombre=>{
+      activa=nombre;
+      for(const [k,p] of Object.entries(paneles))p.classList.toggle('oculto',k!==nombre);
+      for(const b of tabs.children){b.classList.toggle('activa',b.dataset.solapa===nombre);b.setAttribute('aria-selected',String(b.dataset.solapa===nombre));}
+      if(nombre==='movimientos'&&!originales)cargarMovimientos();
+    };
+    for(const [nombre,titulo] of [['movimientos','Movimientos'],['analisis','Mi análisis'],['caso','Caso a Sistemas']])tabs.appendChild(el('button',{type:'button',role:'tab','data-solapa':nombre,onclick:()=>mostrar(nombre)},titulo));
+    for(const nombre of ['movimientos','analisis','caso'])paneles[nombre]=el('section',{role:'tabpanel',class:'ficha-panel'});
+    cuerpo.append(tabs,...Object.values(paneles));
+    const cargarMovimientos=async()=>{
+      originales='cargando';limpiar(paneles.movimientos);paneles.movimientos.appendChild(el('p',{class:'muted'},'Preparando la factura y sus registros relacionados…'));
+      const r=await tareas.correr({clave:'movimientos:'+w.e.id+':'+info.tabla+':'+fila,titulo:'Preparando los movimientos originales'},()=>api('POST',base+'/detalle-original',{tabla:info.tabla,filas:[fila]}));
+      if(!r){originales=null;limpiar(paneles.movimientos);paneles.movimientos.appendChild(el('p',null,'No se pudo preparar el origen. Podés revisar el archivo del caso o volver a ejecutar el control.'));return;}
+      originales=r;pintarMovimientos(r);
+    };
+    const pintarMovimientos=r=>{
+      limpiar(paneles.movimientos);
+      const eleccion=el('select',{'aria-label':'Origen de los movimientos',class:'selector',onchange:ev=>paginaMovimientos(Number(ev.target.value),0)},r.bloques.map((b,i)=>el('option',{value:i,selected:r.bloque===i,text:b.sistema+' · '+b.archivo})));
+      const porFila=f=>Object.fromEntries(r.columnas.map((c,i)=>[c,f.valores[i]]));
+      const valor=(o,nombres)=>{for(const nombre of nombres)if(o[nombre]!=null&&o[nombre]!=='')return o[nombre];return '';};
+      paneles.movimientos.append(eleccion,
+        el('div',{class:'caso-tabla'},el('table',{class:'tabla-simple'},el('thead',null,el('tr',null,['Fecha','Comprobante','Concepto / estado','Importe'].map(t=>el('th',null,t)))),
+          el('tbody',null,r.filas.map(f=>{const o=porFila(f);return el('tr',null,
+            el('td',null,fechaCorta(String(valor(o,['FechaImputacion','FechaComprobanteImputacion','FechaFactura','Fecha','Fecha de transacción'])))),
+            el('td',null,valor(o,['NumeroComprobanteImputacion','NumeroFactura','IdCheque','Id de Transacción','Factura','Asiento','MainAccount'])),
+            el('td',null,valor(o,['ConceptoFacturacionImputacion','ConceptoFacturacion','Concepto','Estado','Tipo de transacción','GrupoConceptoFacturacion'])),
+            el('td',{class:'num'},numeroLegible(String(valor(o,['Importe','Saldo2','Saldo de cierre'])))));})))),
+        el('div',{class:'acciones-fila'},el('span',{class:'muted'},`${r.desde+1} a ${Math.min(r.desde+r.filas.length,r.total)} de ${n(r.total)} líneas`),
+          btn('Anterior',()=>paginaMovimientos(r.bloque,Math.max(0,r.desde-100)),'fantasma chico',{disabled:r.desde===0}),btn('Siguiente',()=>paginaMovimientos(r.bloque,r.desde+100),'fantasma chico',{disabled:r.desde+100>=r.total})),
+        el('div',{class:'acciones-fila'},btn('Ver datos originales completos',()=>{if(sucio){aviso('Guardá o cancelá el análisis antes de abrir otra vista.','info');return;}verDetalleOriginal(w,info,[fila]);},'fantasma chico',{icono:'i-tabla'}),
+          btn('Descargar originales',()=>descargar(`${base}/detalle-original/${r.clave}/descargar`,r.nombre),'fantasma chico',{icono:'i-bajar'})));
+      if(r.aviso)paneles.movimientos.appendChild(el('p',{class:'muted'},r.aviso));
+    };
+    const paginaMovimientos=async(bloque,desde)=>{
+      try{const r=await api('GET',`${base}/detalle-original/${originales.clave}?bloque=${bloque}&desde=${desde}`);originales=r;pintarMovimientos(r);}catch(err){avisarError(err);}
+    };
+    const pintarAnalisis=()=>{
+      limpiar(paneles.analisis);
+      if(x.observacion)paneles.analisis.appendChild(el('p',{class:'muted'},'Mi observación en el resultado: '+x.observacion));
+      if(x.cambio==='informativa'||x.versionHistorica){paneles.analisis.appendChild(el('p',null,x.versionHistorica?'El seguimiento se realiza sobre la última versión del comprobante.':'Este resultado es informativo. Podés anotar observaciones directamente en la tabla.'));return;}
+      const estadoNota=el('select',{'aria-label':'Estado del pendiente'},Object.entries(ESTADOS_PENDIENTE).map(([v,t])=>el('option',{value:v,text:t,selected:x.estado===v})));
+      const campos={};const form=el('div',{class:'ficha-form'});
+      form.appendChild(el('div',{class:'campo'},el('label',null,'Estado del pendiente'),estadoNota));
+      for(const [k,titulo,limite] of [['nota','Notas de seguimiento (opcional)',2000],['proximaAccion','Próxima acción',1000],['responsable','Responsable',200],['validacion','Cómo validé la corrección',2000],['motivo','Motivo por el que no corresponde corregir',2000]]){
+        campos[k]=k==='responsable'?el('input',{type:'text',value:x[k]||'',maxlength:limite,'aria-label':titulo}):el('textarea',{rows:'2',maxlength:limite,'aria-label':titulo});campos[k].value=x[k]||'';
+        const campo=el('div',{class:'campo','data-campo-ficha':k},el('label',null,titulo),campos[k]);form.appendChild(campo);
+      }
+      const visibilidad=()=>{form.querySelector('[data-campo-ficha="validacion"]').classList.toggle('oculto',!['validado','pendiente_validar'].includes(estadoNota.value));form.querySelector('[data-campo-ficha="motivo"]').classList.toggle('oculto',estadoNota.value!=='no_corresponde');};
+      form.addEventListener('input',()=>{sucio=true;});form.addEventListener('change',()=>{sucio=true;visibilidad();});visibilidad();
+      paneles.analisis.append(form,el('div',{class:'acciones-fila'},
+        btn('Guardar análisis',async()=>{
+          const datos={version:x.version,estado:estadoNota.value,...Object.fromEntries(Object.entries(campos).map(([k,nodo])=>[k,nodo.value]))};
+          try{x=await api('PATCH',`/api/cierres/${x.cierreId}/pendientes/${x.id}`,datos);sucio=false;pintarAnalisis();aviso('Análisis guardado.','ok');}catch(err){avisarError(err);}
+        },'primario',{icono:'i-check'}),btn('Cancelar cambios',()=>{sucio=false;pintarAnalisis();},'fantasma')));
+    };
+    const pintarCasos=()=>{
+      limpiar(paneles.caso);
+      paneles.caso.appendChild(el('p',{class:'muted'},'El ticket se carga en InvGate y su número se registra en el caso. Los archivos y el mensaje quedan guardados aquí.'));
+      for(const c of x.casos)paneles.caso.appendChild(el('div',{class:'caso-origen'},el('b',null,c.numero?'Ticket '+c.numero:'Caso sin número de ticket'),el('p',null,c.titulo),el('p',{class:'muted'},(ESTADOS_CASO[c.estado]||c.estado)+' · '+c.dias+' días desde el registro o envío'),btn('Abrir caso',()=>{if(sucio){aviso('Guardá o cancelá el análisis antes de abrir el caso.','info');return;}abrirCasoRelacionado(c);},'chico',{icono:'i-mensaje'})));
+    };
+    pintarAnalisis();pintarCasos();
+    const modalFicha=abrirModal({titulo:'Ficha del comprobante',iconoNombre:'i-factura',cuerpo,ancho:true,
+      pie:[btn('Volver a resultados',()=>{if(sucio){aviso('Guardá o cancelá los cambios del análisis antes de salir.','info');return;}$('#modal').close();},'fantasma'),btn('Abrir versión de origen',()=>{if(sucio){aviso('Guardá o cancelá el análisis antes de salir.','info');return;}$('#modal').close();location.hash=`#/ejecucion/${w.e.id}/4`;},'fantasma',{icono:'i-tabla'})],
+      alCerrar:()=>{sucio=false;if(estado.vista?.nombre==='pendientes')enSilencio(enrutar);}});
+    modalFicha.d.addEventListener('cancel',ev=>{if(sucio){ev.preventDefault();aviso('Guardá o cancelá el análisis antes de cerrar la ficha.','info');}});
+    modalFicha.d.querySelector('.modal-cabecera button').addEventListener('click',ev=>{if(sucio){ev.preventDefault();ev.stopImmediatePropagation();aviso('Guardá o cancelá el análisis antes de cerrar la ficha.','info');}},true);
+    mostrar(activa);
+  }
+
+  async function verCopias(cierre=null){
+    const lista=await tareas.correr({clave:'copias:'+cierre,titulo:'Buscando copias de recuperación'},()=>api('GET','/api/respaldos'+(cierre?'?cierre='+encodeURIComponent(cierre):'')));
+    if(!lista)return;
+    abrirModal({titulo:'Copias de recuperación',iconoNombre:'i-caja',ancho:true,cuerpo:el('div',null,
+      el('p',{class:'muted'},'Restaurar recupera los archivos, las versiones, la revisión y el análisis de esa copia. Los casos y sus adjuntos actuales se conservan. Antes de restaurar se guarda el estado actual del cierre.'),
+      lista.length?lista.map(c=>el('div',{class:'caso-origen'},el('b',null,periodoLargo(c.periodo)+' · '+fechaCorta(c.fecha)),el('p',null,c.motivo+' · '+bytesLegibles(c.bytes)),el('div',{class:'acciones-fila'},
+        btn('Descargar copia',()=>descargar('/api/respaldos/'+c.id+'/descargar','Copia del cierre'),'fantasma chico',{icono:'i-bajar'}),
+        btn('Restaurar esta copia',async()=>{
+          if(!await confirmar('¿Restaurar esta copia?', 'Se recuperará el cierre de '+periodoLargo(c.periodo)+'. Se guardará una copia del estado actual antes de reemplazarlo. Los casos y sus adjuntos no se modifican.','Restaurar','aviso'))return;
+          const r=await tareas.correr({clave:'restaurar:'+c.id,titulo:'Restaurando el cierre'},()=>api('POST','/api/respaldos/'+c.id+'/restaurar',{confirmar:true}));
+          if(r){$('#modal').close();aviso('Cierre restaurado.','ok');location.hash='#/pendientes/'+r.cierreId;enrutar();}
+        },'chico',{icono:'i-deshacer'})))):el('p',null,'Todavía no hay copias. Podés crear una desde Mi cierre.')),
+      pie:[btn('Cerrar',()=>$('#modal').close(),'primario')]});
+  }
+
+  const ETAPAS_ANALISIS={preanalisis:'Preanálisis',cierre:'Cierre',seguimiento:'Seguimiento'};
+  async function guardarAnalisisCierre(cierre) {
+    if(document.querySelector('.obs-editando')){aviso('Guardá o cancelá la observación de la fila antes de guardar el análisis.','info');return;}
+    const etapa=el('select',{'aria-label':'Etapa del análisis'},Object.entries(ETAPAS_ANALISIS).map(([v,t])=>el('option',{value:v},t)));
+    const nombre=el('input',{class:'entrada-texto',value:'Preanálisis · '+fechaCorta(hoyIso()),maxlength:200,'aria-label':'Nombre del análisis'});
+    const nota=el('textarea',{class:'entrada-texto',rows:3,maxlength:4000,'aria-label':'Comentario del análisis'});
+    etapa.addEventListener('change',()=>{nombre.value=ETAPAS_ANALISIS[etapa.value]+' · '+fechaCorta(hoyIso());});
+    const m=abrirModal({titulo:'Guardar análisis del cierre',iconoNombre:'i-caja',cuerpo:el('div',{class:'caso-formulario'},
+      el('p',{class:'caso-ancho'},'Se guardarán las observaciones, la revisión, el seguimiento y los casos de esta etapa, con una copia verificada del cierre. Después podés seguir trabajando.'),
+      el('div',{class:'campo'},el('label',null,'Etapa'),etapa),el('div',{class:'campo'},el('label',null,'Nombre'),nombre),el('div',{class:'campo caso-ancho'},el('label',null,'Comentario de esta etapa (opcional)'),nota)),
+      pie:[btn('Cancelar',()=>m.cerrar(),'fantasma'),btn('Guardar análisis y respaldo',async()=>{
+        if(!nombre.value.trim()){aviso('Escribí un nombre para este análisis.','atencion');return;}
+        const r=await tareas.correr({clave:'guardar-analisis:'+cierre.id,titulo:'Guardando análisis y respaldo del cierre',detalle:'Preparando una copia verificada. Esperá a que termine antes de seguir editando.'},()=>api('POST','/api/cierres/'+cierre.id+'/analisis',{nombre:nombre.value,etapa:etapa.value,nota:nota.value}));
+        if(r){m.cerrar();aviso('Análisis guardado en el historial. Podés continuar trabajando.','ok');verHistorialAnalisis(cierre);}
+      },'primario',{icono:'i-caja'})]});
+  }
+  async function verHistorialAnalisis(cierre) {
+    const lista=await api('GET','/api/analisis?cierre='+encodeURIComponent(cierre.id));
+    abrirModal({titulo:'Historial de análisis · '+periodoLargo(cierre.periodo),iconoNombre:'i-historial',ancho:true,cuerpo:el('div',null,
+      el('p',null,'Cada etapa conserva cómo estaba el cierre cuando la guardaste. Abrirla no modifica el trabajo actual.'),
+      lista.length?lista.map(a=>el('div',{class:'caso-origen'},el('b',null,a.nombre),el('p',{class:'muted'},ETAPAS_ANALISIS[a.etapa]+' · '+fechaCorta(a.fecha)+' · '+a.resumen.filasAnalizadas+' filas analizadas · '+a.resumen.casos+' casos'),
+        a.nota?el('p',null,a.nota):null,el('div',{class:'acciones-fila'},btn('Ver análisis guardado',()=>verAnalisisGuardado(a.id),'primario chico'),
+          btn('Descargar análisis',()=>descargar('/api/analisis/'+a.id+'/exportar','Análisis guardado'),'fantasma chico',{icono:'i-bajar'}),
+          btn('Descargar respaldo del cierre',()=>descargar('/api/respaldos/'+a.respaldoId+'/descargar','Respaldo del cierre'),'fantasma chico',{icono:'i-caja'})))):el('p',null,'Todavía no guardaste una etapa. Usá Guardar análisis para registrar tu preanálisis o cierre.'))});
+  }
+  async function verAnalisisGuardado(id) {
+    const cuerpo=el('div'),buscar=el('input',{type:'search',class:'entrada-texto',placeholder:'Buscar en el análisis guardado','aria-label':'Buscar en el análisis guardado'}),tabla=el('div',{class:'caso-tabla mesa-historia'}),pie=el('div',{class:'acciones-fila'});let desde=0,espera;
+    const a=await api('GET','/api/analisis/'+id);
+    cuerpo.append(el('p',null,'Copia guardada el '+fechaCorta(a.fecha)+'. Esta vista es de sólo lectura; el trabajo actual se conserva.'),a.nota?el('p',null,a.nota):null,buscar,tabla,pie);
+    if(a.seguimiento.length)cuerpo.appendChild(el('details',null,el('summary',null,'Notas de seguimiento de esta etapa'),a.seguimiento.map(x=>el('p',null,(x.comprobante||x.control||'Seguimiento')+' · '+(ESTADOS_PENDIENTE[x.estado]||x.estado)+': '+[x.nota,x.proximaAccion,x.validacion].filter(Boolean).join(' · ')))));
+    if(a.casos.length)cuerpo.appendChild(el('details',null,el('summary',null,'Casos vinculados al guardar'),a.casos.map(c=>el('div',{class:'caso-origen'},el('b',null,(c.numero?'#'+c.numero+' · ':'')+c.titulo),el('p',null,ESTADOS_CASO[c.estado]),el('p',{class:'texto-con-saltos'},c.detalle)))));
+    abrirModal({titulo:a.nombre,iconoNombre:'i-historial',ancho:true,cuerpo,pie:[btn('Descargar análisis',()=>descargar('/api/analisis/'+id+'/exportar','Análisis guardado'),'primario',{icono:'i-bajar'})]});
+    const pintar=r=>{
+      limpiar(tabla);tabla.appendChild(el('table',{class:'tabla-simple'},el('thead',null,el('tr',null,['Control','Comprobante','Cliente','CUIT','Razón social','Estado del análisis','Revisión de fila','Mi observación'].map(t=>el('th',null,t)))),
+        el('tbody',null,r.observaciones.map(o=>el('tr',null,[o.tabla+' · v'+o.version,o.comprobante,o.cliente,o.cuit,o.razonSocial,ESTADOS_PENDIENTE[o.estadoAnalisis]||o.estadoAnalisis,o.revision,o.observacion].map(v=>el('td',null,v||'—')))))));
+      if(!r.observaciones.length)tabla.appendChild(el('p',null,'No hay observaciones o revisiones guardadas con ese filtro.'));
+      limpiar(pie);pie.append(el('span',{class:'muted'},(r.totalObservaciones?desde+1:0)+' a '+Math.min(desde+r.observaciones.length,r.totalObservaciones)+' de '+r.totalObservaciones),
+        btn('Anterior',()=>{desde=Math.max(0,desde-100);cargar();},'fantasma chico',{disabled:desde===0}),btn('Siguiente',()=>{desde+=100;cargar();},'fantasma chico',{disabled:desde+r.observaciones.length>=r.totalObservaciones}));
+    };
+    const cargar=async()=>{try{pintar(await api('GET','/api/analisis/'+id+'?desde='+desde+'&buscar='+encodeURIComponent(buscar.value)));}catch(err){avisarError(err);}};
+    buscar.addEventListener('input',()=>{clearTimeout(espera);espera=setTimeout(()=>{desde=0;cargar();},200);});pintar(a);
+  }
+
+  async function vistaPendientes(cierreElegido){
+    const sello=nuevoSello();estado.w=null;
+    const [cierres,app]=await Promise.all([api('GET','/api/cierres'),api('GET','/api/estado')]);if(!vigente(sello))return;estado.app=app;
+    const main=pantallaNueva();
+    main.classList.add('mesa-espacio');
+    const accionesMesa=el('div',{class:'acciones-fila'},btn('Copias de recuperación',()=>verCopias(),'fantasma chico',{icono:'i-caja'}));
+    main.appendChild(el('div',{class:'encabezado'},el('div',null,el('h1',null,'Mi cierre'),el('p',{class:'sub'},'Análisis y seguimiento del cierre.')),accionesMesa));
+    if(!mesaActiva()){main.appendChild(el('p',null,'La vista clásica está activa. Podés habilitar Mi cierre desde Configuración.'));return;}
+    if(!cierres.length){main.appendChild(el('p',null,'Creá un cierre para comenzar.'));return;}
+    const c=cierres.find(x=>x.id===cierreElegido)||cierres[0];
+    accionesMesa.prepend(btn('Guardar análisis',()=>guardarAnalisisCierre(c),'primario chico',{icono:'i-caja'}),btn('Historial de análisis',()=>verHistorialAnalisis(c),'fantasma chico',{icono:'i-historial'}));
+    let completos=null;
+    if(!estado.filtrosMesa)estado.filtrosMesa={};
+    const filtros=estado.filtrosMesa[c.id]||(estado.filtrosMesa[c.id]={estado:'pendientes',reporte:'',cambio:'',buscar:'',desde:0});
+    const selector=el('select',{class:'selector','aria-label':'Mes del cierre',onchange:ev=>{if(!puedeCambiarMesa()){ev.target.value=c.id;return;}location.hash='#/pendientes/'+ev.target.value;}},cierres.map(x=>el('option',{value:x.id,text:periodoLargo(x.periodo),selected:x.id===c.id})));
+    const buscar=el('input',{type:'search',class:'entrada-texto',placeholder:'Buscar comprobante, cliente, responsable o ticket','aria-label':'Buscar pendientes'});let espera;
+    buscar.value=filtros.buscar;
+    buscar.addEventListener('input',()=>{if(!puedeCambiarMesa()){buscar.value=filtros.buscar;return;}clearTimeout(espera);espera=setTimeout(()=>{filtros.buscar=buscar.value;filtros.desde=0;filtros.completo=false;cargar();},250);});
+    const sel=(nombre,opciones,campo)=>el('select',{class:'selector','aria-label':nombre,onchange:ev=>{if(!puedeCambiarMesa()){ev.target.value=filtros[campo];return;}filtros[campo]=ev.target.value;filtros.desde=0;filtros.completo=false;cargar();}},opciones.map(([valor,texto])=>el('option',{value:valor,text:texto,selected:filtros[campo]===valor})));
+    const controles=app.reportes.filter(x=>['conciliacion_general','controles_sga','control_mora','control_cheques'].includes(x.codigo));
+    const puedeCambiarMesa=()=>{if(!document.querySelector('.obs-editando'))return true;aviso('Guardá o cancelá la observación de la fila antes de cambiar la tabla.','info');return false;};
+    const selectorEstado=sel('Estado del pendiente',[['pendientes','Pendientes'],['todos','Todos'],...Object.entries(ESTADOS_PENDIENTE)],'estado');
+    main.appendChild(el('div',{class:'barra-grilla mesa-barra'},selector,
+      sel('Control',[['','Todos los controles'],...controles.map(x=>[x.codigo,x.nombre])],'reporte'),selectorEstado,
+      btn('Actualizar',()=>{if(!puedeCambiarMesa())return;completos=null;cargar();},'fantasma chico',{icono:'i-refrescar'}),
+      el('details',{class:'mesa-filtros-extra',open:!!(filtros.buscar||filtros.cambio)},el('summary',null,'Buscar y comparar'),el('div',{class:'acciones-fila'},buscar,
+        sel('Comparar corridas',[['','Todos los cambios'],['nueva','Nuevas'],['persiste','Persisten'],['reaparecida','Reaparecieron'],['desaparecida','Ya no aparecen: validar']],'cambio')))));
+    const resumen=el('div',{class:'mesa-resumen'}),tabla=el('div',{class:'mesa-trabajo'}),pie=el('div',{class:'paginado'});main.append(resumen,tabla,pie);
+    const sincronizarResumen=()=>{
+      selectorEstado.disabled=!!filtros.completo;
+      for(const b of resumen.children){const activa=!filtros.completo&&b.dataset.estado===filtros.estado;b.classList.toggle('activa',activa);b.setAttribute('aria-pressed',String(activa));}
+    };
+    resumen.setAttribute('role','group');resumen.setAttribute('aria-label','Filtrar pendientes por estado');
+    resumen.append(...Object.entries(ESTADOS_PENDIENTE).map(([k,t])=>el('button',{type:'button','data-estado':k,'aria-label':'Filtrar por '+t,title:'Ver '+t.toLocaleLowerCase('es'),onclick:()=>{
+      if(!puedeCambiarMesa())return;clearTimeout(espera);filtros.buscar=buscar.value;filtros.estado=!filtros.completo&&filtros.estado===k?'pendientes':k;filtros.completo=false;filtros.desde=0;selectorEstado.value=filtros.estado;sincronizarResumen();cargar();
+    }},el('strong',null,'—'),el('span',null,t))));
+    selectorEstado.addEventListener('change',sincronizarResumen);sincronizarResumen();
+    main.appendChild(el('details',{class:'tarjeta mesa-recuperacion'},el('summary',null,'Actualizar archivos y proteger el cierre'),
+      el('p',{class:'muted'},'Para actualizar los archivos, abrí el reporte y usá Nueva versión. En Archivos podés reemplazar la copia elegida; las versiones anteriores y su análisis se conservan.'),
+      el('div',{class:'acciones-fila'},enlace('Abrir controles del cierre','#/cierre/'+c.id,'btn','i-carpeta'),
+        btn('Crear copia ahora',async()=>{const r=await tareas.correr({clave:'respaldo:'+c.id,titulo:'Guardando una copia del cierre'},()=>api('POST','/api/cierres/'+c.id+'/respaldo',{motivo:'Copia manual'}));if(r)aviso('Copia verificada y guardada.','ok');},'',{icono:'i-caja'}),
+        btn('Ver copias del mes',()=>verCopias(c.id),'fantasma',{icono:'i-historial'}),
+        btn('Vaciar archivos y versiones',async()=>{
+          if(!await confirmar('¿Vaciar '+periodoLargo(c.periodo)+'?', 'Se guardará primero una copia para recuperar los archivos, los resultados y la revisión. Los casos y sus adjuntos se conservan. El cierre quedará listo para empezar de nuevo.','Guardar copia y vaciar','peligro'))return;
+          const r=await tareas.correr({clave:'vaciar:'+c.id,titulo:'Guardando copia y vaciando el cierre'},()=>api('POST','/api/cierres/'+c.id+'/vaciar',{confirmar:true}));if(r){aviso('Cierre vacío. La copia quedó en Recuperación.','ok');cargar();}
+        },'peligro',{icono:'i-basura'}))));
+    const opcionesCompletas=async()=>{
+      if(!completos){
+        const ejecuciones=await api('GET','/api/ejecuciones?cierre='+c.id),ultimas=new Map();
+        for(const e of ejecuciones.filter(e=>e.estado==='ok'&&controles.some(r=>r.codigo===e.reporte))){const variante=(varianteDe(app.reportes.find(r=>r.codigo===e.reporte),e)||{}).valor||e.variante||'';const k=e.reporte+':'+variante;if(!ultimas.has(k)||e.version>ultimas.get(k).version)ultimas.set(k,{...e,variante});}
+        completos=(await Promise.all([...ultimas.values()].map(async e=>{const d=await api('GET','/api/ejecuciones/'+e.id+'/tablas');return d.tablas.map(t=>({ejecucionId:e.id,tabla:t.tabla,reporte:e.reporte,variante:e.variante,versionEjecucion:e.version,tituloControl:t.titulo,cantidad:t.filas}));}))).flat();
+      }
+      return completos.filter(g=>!filtros.reporte||g.reporte===filtros.reporte);
+    };
+    let solicitud=0;
+    const cargar=async()=>{
+      const turno=++solicitud;const q=new URLSearchParams({...filtros,cantidad:100});
+      try{
+        const r=await api('GET','/api/cierres/'+c.id+'/pendientes?'+q);
+        if(turno!==solicitud||!vigente(sello))return;
+        for(const b of resumen.children)b.querySelector('strong').textContent=n(r.resumen[b.dataset.estado]||0);
+        sincronizarResumen();
+        if(document.querySelector('.obs-editando'))return;
+        const grupos=filtros.completo?await opcionesCompletas():r.grupos;
+        if(turno!==solicitud||!vigente(sello))return;
+        const elegido=grupos.find(g=>g.ejecucionId+':'+g.tabla===filtros.grupo)||grupos[0];
+        limpiar(tabla);limpiar(pie);
+        const alcance=el('select',{class:'selector','aria-label':'Alcance de la tabla de trabajo',onchange:ev=>{if(!puedeCambiarMesa()){ev.target.value=filtros.completo?'completo':'analisis';return;}filtros.completo=ev.target.value==='completo';cargar();}},el('option',{value:'analisis',selected:!filtros.completo},'Diferencias del análisis'),el('option',{value:'completo',selected:!!filtros.completo},'Resultado completo: todas las tablas'));
+        const elegirTabla=el('select',{class:'selector','aria-label':'Tabla de trabajo',onchange:ev=>{if(!puedeCambiarMesa()){ev.target.value=filtros.grupo;return;}filtros.grupo=ev.target.value;cargar();}},grupos.map(g=>el('option',{value:g.ejecucionId+':'+g.tabla,selected:g===elegido},g.tituloControl+' · '+(g.variante||'')+' · v'+g.versionEjecucion+(g.historico?' · Diferencia anterior: validar':''))));
+        const accionesTrabajo=el('div',{class:'acciones-fila'},alcance,grupos.length?elegirTabla:null);tabla.appendChild(accionesTrabajo);
+        if(!elegido){tabla.appendChild(el('p',{class:'tarjeta'},'No hay diferencias con esos filtros. Podés cambiar el estado o elegir Resultado completo para consultar todas las tablas del control.'));return;}
+        filtros.grupo=elegido.ejecucionId+':'+elegido.tabla;
+        const [e,datos]=await Promise.all([api('GET','/api/ejecuciones/'+elegido.ejecucionId),api('GET','/api/ejecuciones/'+elegido.ejecucionId+'/tablas')]);
+        if(turno!==solicitud||!vigente(sello))return;
+        const reporte=app.reportes.find(x=>x.codigo===e.reporte),info=datos.tablas.find(t=>t.tabla===elegido.tabla);
+        if(!estado.grillasMesa)estado.grillasMesa=new Map();
+        const claveGrilla=JSON.stringify([e.id,elegido.tabla,!!filtros.completo,filtros.estado,filtros.cambio,filtros.buscar]);
+        let inicial=estado.grillasMesa.get(claveGrilla);
+        if(!inicial){inicial=grillaInicial(info,100);inicial.estado='';if(estado.grillasMesa.size>=20)estado.grillasMesa.delete(estado.grillasMesa.keys().next().value);estado.grillasMesa.set(claveGrilla,inicial);}
+        const w={e,cierre:c,reporte,tabla:elegido.tabla,tablas:datos.tablas,desdeMesa:true,grilla:inicial};
+        w.grilla.mesa=filtros.completo?null:{estado:filtros.estado,cambio:filtros.cambio,buscar:filtros.buscar};
+        estado.w=w;
+        accionesTrabajo.append(enlace('Archivos y opciones','#/ejecucion/'+e.id+'/1','btn fantasma chico','i-carpeta'),btn('Nueva versión',correrNuevaVersion(w),'fantasma chico',{icono:'i-refrescar'}),botonMenu([
+          {texto:'Exportación completa y resultado final',icono:'i-bajar',onclick:async()=>{const cuerpo=el('div');abrirModal({titulo:'Exportar '+reporte.nombre,iconoNombre:'i-bajar',ancho:true,cuerpo});await pasoExportar(cuerpo,w);}},
+          {texto:'Traer revisión del cierre anterior',icono:'i-deshacer',onclick:async()=>{
+            if(!await confirmar('¿Traer la revisión del cierre anterior?','Se traen las omisiones y observaciones que siguen pendientes en este cierre. Las filas revisadas corresponden a su propio mes.','Traer','pregunta'))return;
+            const r=await api('POST','/api/ejecuciones/'+e.id+'/traer-revision-anterior',{});aviso(r.desde?'Se trasladaron '+n(r.aplicadas)+' marcas del cierre anterior.':'No hay un cierre anterior de este control.','info');cargar();
+          }},
+          {texto:'Ver resumen del control',icono:'i-tabla',onclick:()=>{location.hash='#/ejecucion/'+e.id+'/4';}}
+        ],'Más acciones del cierre'));
+        tabla.appendChild(el('p',{class:'muted mesa-leyenda',title:'Los cuadros filtran el estado del análisis. Los filtros de la tabla afinan esa selección. Tildá comprobantes para revisar sus originales y usá el lápiz para guardar tu observación.'},filtros.completo?'Resultado completo · Revisá originales y guardá tus observaciones.':'Análisis: '+(ESTADOS_PENDIENTE[filtros.estado]||filtros.estado)+' · Revisá originales y guardá tus observaciones.'));
+        const cont=el('div');tabla.appendChild(cont);
+        await grilla(cont,w,async()=>{
+          try{
+          const visibles=[...cont.querySelectorAll('[data-seguimiento-fila]')].map(n=>Number(n.dataset.seguimientoFila));
+          const [meta,seguimiento]=await Promise.all([
+            api('GET','/api/cierres/'+c.id+'/pendientes?'+new URLSearchParams({...filtros,cantidad:1}),undefined,{silencioso:true}),
+            visibles.length?api('GET','/api/ejecuciones/'+e.id+'/seguimiento?tabla='+elegido.tabla+'&filas='+visibles.join(','),undefined,{silencioso:true}):Promise.resolve({})]);
+          if(turno===solicitud&&vigente(sello)){
+            for(const b of resumen.children)b.querySelector('strong').textContent=n(meta.resumen[b.dataset.estado]||0);
+            w.seguimiento={...(w.seguimiento||{}),...seguimiento};
+            for(const celda of cont.querySelectorAll('[data-seguimiento-fila]')){const fila=Number(celda.dataset.seguimientoFila);if(seguimiento[String(fila)]){limpiar(celda);celda.appendChild(contenidoSeguimiento(seguimiento[String(fila)],()=>abrirFicha(w,info,fila),true));}}
+          }
+          }catch(err){avisarError(err);}
+        });
+      }catch(err){avisarError(err);}
+    };
+    await cargar();
+  }
+
   // Excel de origen de una fila: la primera vez espera a que estén las copias de consulta de los Excel de entrada.
   const origenPendiente = new Map();  // ejecución -> fila cuyo Excel de origen se baja apenas esté la copia
+  async function verDetalleOriginal(w, info, filas) {
+    const elegidas=[...filas];
+    if(!elegidas.length){aviso('Tildá una o más filas para ver su origen.','info');return;}
+    const base=`/api/ejecuciones/${encodeURIComponent(w.e.id)}/detalle-original`;
+    const datos=await tareas.correr({clave:'detalle-original:'+w.e.id+':'+info.tabla,titulo:'Preparando los datos originales'},
+      ()=>api('POST',base,{tabla:info.tabla,filas:elegidas}));
+    if(!datos)return;
+    const cuerpo=el('div');
+    let actual=datos,solicitud=0;
+    const pintar=()=>{
+      limpiar(cuerpo);
+      const fuente=actual.bloques[actual.bloque];
+      const elegir=el('select',{'aria-label':'Archivo original',onchange:ev=>cargar(Number(ev.target.value),0)},
+        actual.bloques.map((f,i)=>el('option',{value:i,selected:i===actual.bloque,text:`${f.sistema} · ${f.archivo} · ${f.hoja} (${n(f.total)} ${f.total===1?'fila':'filas'})`})));
+      const diferencias=el('details',{open:elegidas.length<=5},el('summary',null,'Diferencias seleccionadas'),
+        el('div',{class:'caso-tabla'},el('table',{class:'tabla-simple'},
+          el('thead',null,el('tr',null,datos.seleccion.columnas.map(c=>el('th',null,c)))),
+          el('tbody',null,datos.seleccion.filas.map(f=>el('tr',null,datos.seleccion.columnas.map(c=>el('td',{class:(f._marcas||[]).includes(c)?'caso-observado':null},f[c]??''))))))));
+      cuerpo.append(el('p',null,`${info.titulo} · ${n(elegidas.length)} ${elegidas.length===1?'fila seleccionada':'filas seleccionadas'}.`),diferencias,
+        el('p',{class:'muted'},'Datos del archivo original. Las facturas de SGA se muestran con sus imputaciones; los registros de ERP se presentan por separado. El archivo descargado conserva los valores y los formatos de las celdas originales.'),
+        ...(actual.aviso?[el('p',{class:'muted'},actual.aviso)]:[]),
+        el('div',{class:'campo'},el('label',null,'Archivo de origen'),elegir),
+        el('div',{class:'caso-tabla'},el('table',{class:'tabla-simple'},
+          el('thead',null,el('tr',null,el('th',null,'Fila original'),actual.columnas.map(c=>el('th',null,c)))),
+          el('tbody',null,actual.filas.map(f=>el('tr',null,el('td',null,f.filaOriginal),f.valores.map(v=>el('td',null,v==null?'':String(v)))))))),
+        el('div',{class:'acciones-fila'},
+          el('span',null,`Filas ${actual.total?actual.desde+1:0} a ${Math.min(actual.desde+actual.filas.length,actual.total)} de ${n(fuente.total)}`),
+          btn('Anterior',()=>cargar(actual.bloque,Math.max(0,actual.desde-actual.cantidad)),'fantasma chico',{disabled:actual.desde===0}),
+          btn('Siguiente',()=>cargar(actual.bloque,actual.desde+actual.cantidad),'fantasma chico',{disabled:actual.desde+actual.cantidad>=actual.total})));
+    };
+    const cargar=async(bloque,desde)=>{
+      const turno=++solicitud;
+      try{const pagina=await api('GET',`${base}/${datos.clave}?bloque=${bloque}&desde=${desde}`);if(turno===solicitud){actual=pagina;pintar();}}catch(err){avisarError(err);}
+    };
+    pintar();
+    abrirModal({titulo:'Datos originales de la diferencia',iconoNombre:'i-planilla',cuerpo,ancho:true,
+      pie:[btn('Descargar originales',()=>descargar(`${base}/${datos.clave}/descargar`,datos.nombre),'fantasma',{icono:'i-bajar'})],
+      alCerrar:()=>{solicitud++;}});
+  }
+
   async function excelDeOrigen(e, tabla, fila, comprobante) {
     const base = `/api/ejecuciones/${encodeURIComponent(e.id)}/origen`;
     const bajar = () => descargar(`${base}?tabla=${encodeURIComponent(tabla)}&fila=${encodeURIComponent(fila)}`, `Excel de origen${comprobante ? ' de ' + comprobante : ''}`, 'Filas de SGA y ERP que forman la fila.');
@@ -1867,7 +2269,25 @@
     });
   }
 
-  async function pasoResultados(cont, w) {
+  async function pasoResultados(cont,w) {
+    if(w.desdeMesa || !mesaActiva() || !['conciliacion_general','controles_sga','control_mora','control_cheques'].includes(w.reporte.codigo))return pasoTrabajoResultados(cont,w);
+    const datos=await api('GET',`/api/ejecuciones/${encodeURIComponent(w.e.id)}/tablas`);w.tablas=datos.tablas;
+    const trabajar=tabla=>{
+      if(!estado.filtrosMesa)estado.filtrosMesa={};
+      estado.filtrosMesa[w.cierre.id]={estado:'pendientes',reporte:w.reporte.codigo,cambio:'',buscar:'',desde:0,grupo:w.e.id+':'+tabla};
+      location.hash='#/pendientes/'+w.cierre.id;
+    };
+    cont.appendChild(intro('i-tabla','Resumen de los resultados del control. El análisis, las observaciones, los casos y el historial de trabajo están en Mi cierre.'));
+    const principal=datos.tablas.find(t=>t.principal)||datos.tablas[0];
+    if(!principal){cont.appendChild(el('p',null,'No hay tablas disponibles para este resultado.'));return;}
+    cont.appendChild(el('div',{class:'acciones-fila'},btn('Trabajar en Mi cierre',()=>trabajar(principal.tabla),'primario',{icono:'i-tabla'}),btn('Exportar resultados',()=>exportarResultado(w,principal),'',{icono:'i-bajar'})));
+    cont.appendChild(el('div',{class:'tarjeta caso-tabla'},el('table',{class:'tabla-simple'},
+      el('thead',null,el('tr',null,['Resultado','Filas','Pendientes de revisión','Revisadas','Omitidas',''].map(t=>el('th',null,t)))),
+      el('tbody',null,datos.tablas.map(t=>el('tr',null,el('td',null,t.titulo),el('td',null,n(t.filas)),el('td',null,t.revisable===false?'Informativo':n(t.estados.pendiente)),el('td',null,n(t.estados.revisada)),el('td',null,n(t.estados.omitida)),el('td',null,btn('Abrir en Mi cierre',()=>{trabajar(t.tabla);estado.filtrosMesa[w.cierre.id].completo=true;},'fantasma chico'))))))));
+    cont.appendChild(el('p',{class:'muted'},'Las versiones y los archivos de esta corrida se conservan. Para cargar archivos nuevos, usá una nueva versión.'));
+  }
+
+  async function pasoTrabajoResultados(cont, w) {
     const { e } = w;
     const datos = await api('GET', `/api/ejecuciones/${encodeURIComponent(e.id)}/tablas`);
     w.tablas = datos.tablas;
@@ -1884,7 +2304,7 @@
       if (!revisables().length) {
         limpiar(medidor).append(el('span', { class: 'tile', style: 'background:var(--accent-suave);color:var(--accent)' }, icono('i-info')),
           el('div', { class: 'medidor' }, el('b', null, 'Este reporte no tiene filas para revisar una por una'), el('div', { class: 'muted' }, 'Es un control de totales: el resultado está en la tabla de la izquierda.')),
-          el('div', { class: 'acciones-fila' }, btn('Exportar', () => { location.hash = `#/ejecucion/${encodeURIComponent(e.id)}/5`; }, 'chico', { icono: 'i-bajar' })));
+          el('div', { class: 'acciones-fila' }, btn('Exportar este resultado', () => exportarResultado(w, w.tablas.find(t => t.tabla === w.tabla)), 'chico', { icono: 'i-bajar' })));
         return tot;
       }
       const sinRevisar = revisables().reduce((a, t) => a + Math.max(0, t.filas - (t.aRevisar == null ? t.filas : t.aRevisar)), 0);
@@ -1895,7 +2315,7 @@
           barraRevision({ pendientes: tot.p, revisadas: tot.r, omitidas: tot.o }),
           el('div', { class: 'leyenda-revision' }, el('span', null, el('b', null, n(tot.r)), ' revisadas'), el('span', null, el('b', null, n(tot.o)), ' omitidas'), el('span', null, el('b', null, n(tot.p)), ' pendientes')),
           sinRevisar ? el('div', { class: 'nota-medidor' }, icono('i-check-circulo'), el('span', null, `${n(sinRevisar)} ${sinRevisar === 1 ? 'fila da' : 'filas dan'} ${reglas.join(' / ')} y no hace falta revisarlas. Están en la grilla con el filtro Todas.`)) : null),
-        el('div', { class: 'acciones-fila' }, btn('Traer la revisión del cierre anterior', traerAnterior, 'fantasma chico', { icono: 'i-deshacer' }), btn('Exportar', () => { location.hash = `#/ejecucion/${encodeURIComponent(e.id)}/5`; }, 'chico', { icono: 'i-bajar' })));
+        el('div', { class: 'acciones-fila' }, btn('Traer la revisión del cierre anterior', traerAnterior, 'fantasma chico', { icono: 'i-deshacer' }), btn('Exportar este resultado', () => exportarResultado(w, w.tablas.find(t => t.tabla === w.tabla)), 'chico', { icono: 'i-bajar' })));
       return tot;
     };
     const traerAnterior = async () => {
@@ -1997,7 +2417,11 @@
     const e = w.e;
     const info = w.tablas.find(t => t.tabla === w.tabla);
     const revisable = info.revisable !== false;
+    const conObservaciones = revisable || ['conciliacion_general','controles_sga','control_mora','control_cheques'].includes(w.reporte.codigo);
+    const conSeguimiento = mesaActiva() && ['conciliacion_general','controles_sga','control_mora','control_cheques'].includes(w.reporte.codigo);
     const conOrigen = revisable && !!info.origen;
+    const conDetalle = !!info.detalleOriginal;
+    const seleccionable = revisable || conDetalle;
     if (!revisable) g.estado = '';
     if (g.estado === 'revisar' && !info.revisar) g.estado = '';
     let vista = vistaColumnas(w, info);
@@ -2009,7 +2433,7 @@
     const buscar = el('input', { type: 'search', placeholder: 'Buscar…', title: 'Buscar en esta tabla', value: g.filtro, 'aria-label': 'Buscar en esta tabla' });
     let temporizador = null;
     buscar.addEventListener('input', () => { clearTimeout(temporizador); temporizador = setTimeout(() => { g.filtro = buscar.value; g.desde = 0; cargar(); }, 350); });
-    const etiquetaColumna = () => g.columna || 'En todas';
+    const etiquetaColumna = () => g.columna ? tituloColumna(g.columna) : 'En todas';
     const columna = el('button', { type: 'button', class: 'en-buscador', 'aria-haspopup': 'listbox', title: 'Buscar sólo en una columna', onclick: ev => { ev.stopPropagation(); elegirColumna(); } },
       el('span', { class: 'texto' }, etiquetaColumna()), icono('i-abajo'));
     const elegirColumna = () => {
@@ -2027,7 +2451,7 @@
       const pintarOpciones = () => {
         limpiar(opciones);
         const q = filtroTexto.value.trim().toLowerCase();
-        for (const [valor, texto] of [['', 'Todas las columnas'], ...vista.orden.map(c => [c, c])]) {
+        for (const [valor, texto] of [['', 'Todas las columnas'], ...vista.orden.map(c => [c, tituloColumna(c)]), ...(conObservaciones ? [['_obs','Mi observación']] : [])]) {
           if (q && valor && !texto.toLowerCase().includes(q)) continue;
           const elegida = (g.columna || '') === valor;
           opciones.appendChild(el('button', { type: 'button', role: 'option', class: 'opcion-lista' + (elegida ? ' elegida' : ''), 'aria-selected': String(elegida), onclick: () => elegirValor(valor) },
@@ -2049,18 +2473,11 @@
         onclick: () => { g.estado = valor; g.desde = 0; g.seleccion.clear(); cargar(); } }, texto));
     }
     const cantidad = el('select', { class: 'selector', 'aria-label': 'Filas por página', onchange: ev => { g.cantidad = parseInt(ev.target.value, 10); g.desde = 0; cargar(); } }, [100, 250, 500].map(c => el('option', { value: String(c), text: String(c), selected: g.cantidad === c })));
-    const exportarVista = async () => {
-      const q = consultaGrilla(g);
-      q.set('tabla', info.tabla);
-      q.set('columnas', JSON.stringify(vista.visibles));
-      try {
-        await descargar(`/api/ejecuciones/${encodeURIComponent(e.id)}/exportar-vista?${q}`, `Excel de la vista de ${info.titulo}`, pagina && pagina.total > 20000 ? `${n(pagina.total)} filas: puede tardar unos segundos.` : `${n(pagina ? pagina.total : 0)} filas.`);
-      } catch (err) { avisarError(err); }
-    };
+    const exportarVista = () => exportarResultado(w, info);
     cont.appendChild(el('div', { class: 'barra-grilla' }, el('div', { class: 'buscador' }, icono('i-buscar'), buscar, columna), revisable ? filtros : null,
       el('div', { class: 'acciones-grilla' },
         btn('Columnas', () => configurarColumnas(w, info, () => { vista = vistaColumnas(w, info); pintarTabla(); }), 'chico', { icono: 'i-columnas', title: 'Elegir qué columnas ver y en qué orden' }),
-        btn('Exportar', exportarVista, 'chico', { icono: 'i-bajar', title: 'Exportar lo que ves: un Excel con todas las filas de este filtro (no sólo esta página), con las columnas a la vista' }))));
+        btn('Exportar este resultado', exportarVista, 'chico', { icono: 'i-bajar', title: 'Elegir filas, revisión y columnas de este resultado para Excel o PDF' }))));
     const activos = el('div', { class: 'filtros-activos vacio', 'aria-live': 'polite' });
     const acciones = el('div', { class: 'barra-seleccion vacia' });
     const marco = el('div', { class: 'marco-grilla' });
@@ -2083,11 +2500,18 @@
       limpiar(acciones);
       const cuantas = g.seleccion.size;
       acciones.classList.toggle('vacia', cuantas === 0);
-      if (!revisable) { acciones.append(icono('i-info'), el('span', null, 'Tabla informativa: muestra totales o datos de respaldo y no se revisa fila por fila.')); return; }
-      if (!cuantas) { acciones.append(icono('i-info'), el('span', null, 'Hacé clic en una o más filas para marcarlas como revisadas u omitidas, o para anotarles una observación. Doble clic en la observación edita una sola fila.' + (conOrigen ? ' El botón verde baja la fila del archivo original en Excel.' : ''))); return; }
+      if (!seleccionable) { acciones.append(icono('i-info'), el('span', null, 'Tabla informativa: muestra totales o datos de respaldo y no se revisa fila por fila.')); return; }
+      if (!revisable) {
+        acciones.append(el('span',null,cuantas?(cuantas===1?'1 fila seleccionada':`${n(cuantas)} filas seleccionadas`):'Tildá una o más filas para ver los datos originales.'));
+        if(cuantas)acciones.append(btn('Ver origen',()=>verDetalleOriginal(w,info,[...g.seleccion]),'chico',{icono:'i-planilla'}),
+          btn('Deseleccionar',()=>{g.seleccion.clear();pintarAcciones();pintarTabla();},'fantasma chico'));
+        return;
+      }
+      if (!cuantas) { acciones.append(icono('i-info'), el('span', null, 'Tildá una o más filas para marcarlas como revisadas u omitidas y consultar los datos originales. En Mi observación, tocá el lápiz para escribir o editar tu nota en esa fila.' + (conOrigen ? ' El botón verde baja la fila del archivo original en Excel.' : ''))); return; }
       const filas = [...g.seleccion];
       const obs = el('input', { type: 'text', class: 'entrada-texto', placeholder: 'Observación (opcional)…', 'aria-label': 'Observación' });
       acciones.append(el('span', { class: 'cuenta-sel' }, cuantas === 1 ? '1 fila' : `${n(cuantas)} filas`),
+        ...(conDetalle ? [btn('Ver origen',()=>verDetalleOriginal(w,info,filas),'chico',{icono:'i-planilla',title:'Ver los datos originales de las filas seleccionadas'})] : []),
         btn('Revisada', () => marcar(filas, 'revisada', obs.value || null), 'chico', { icono: 'i-check' }),
         btn('Omitir', () => marcar(filas, 'omitida', obs.value || null), 'chico', { icono: 'i-ojo-tachado' }),
         btn('Pendiente', () => marcar(filas, 'pendiente', obs.value || null), 'chico fantasma', { icono: 'i-deshacer' }),
@@ -2114,8 +2538,8 @@
       activos.classList.toggle('vacio', !cols.length);
       if (!cols.length) return;
       activos.append(...[el('span', { class: 'muted' }, 'Filtrado por:'),
-        ...cols.map(c => el('span', { class: 'chip-filtro' }, icono('i-filtro'), el('span', null, describirFiltro(c)),
-          el('button', { type: 'button', 'aria-label': 'Quitar el filtro de ' + c, title: 'Quitar este filtro', onclick: () => quitarFiltro(c) }, icono('i-x')))),
+        ...cols.map(c => el('span', { class: 'chip-filtro' }, icono('i-filtro'), el('span', null, describirFiltro(c).replaceAll(c, tituloColumna(c))),
+          el('button', { type: 'button', 'aria-label': 'Quitar el filtro de ' + tituloColumna(c), title: 'Quitar este filtro', onclick: () => quitarFiltro(c) }, icono('i-x')))),
         cols.length > 1 ? btn('Quitar todos', () => { g.filtros = {}; g.condiciones = {}; recargarFiltrado(); }, 'fantasma chico', { icono: 'i-x' }) : null].filter(Boolean));
     };
     const filtroDeNumero = (c, cuerpo, pie) => {
@@ -2147,7 +2571,7 @@
       const marcadoAntes = v => Array.isArray(actual) ? actual.includes(v) : actual && actual.excluir ? !actual.excluir.includes(v) : true;
       const buscar = el('input', { type: 'search', class: 'entrada-texto', placeholder: 'Buscar un valor…', 'aria-label': 'Buscar un valor' });
       const todas = el('input', { type: 'checkbox', 'aria-label': 'Seleccionar todo' });
-      const lista = el('div', { class: 'pf-lista', role: 'group', 'aria-label': 'Valores de ' + c });
+      const lista = el('div', { class: 'pf-lista', role: 'group', 'aria-label': 'Valores de ' + tituloColumna(c) });
       const nota = el('p', { class: 'muted pf-ayuda' });
       let valores = [];
       let completo = true;
@@ -2216,7 +2640,7 @@
       const cuerpo = el('div', { class: 'pf-cuerpo' });
       const pieFiltro = el('div', { class: 'pf-pie' });
       const { reubicar } = abrirPopoverFiltro(ancla, [
-        el('div', { class: 'pf-titulo' }, icono('i-filtro'), el('b', null, c)),
+        el('div', { class: 'pf-titulo' }, icono('i-filtro'), el('b', null, tituloColumna(c))),
         el('div', { class: 'pf-orden' }, btn(num ? 'Menor a mayor' : fecha ? 'Más antigua primero' : 'De la A a la Z', () => ordenar(false), 'fantasma chico', { icono: 'i-arriba' }),
           btn(num ? 'Mayor a menor' : fecha ? 'Más reciente primero' : 'De la Z a la A', () => ordenar(true), 'fantasma chico', { icono: 'i-abajo' })),
         cuerpo, pieFiltro], c);
@@ -2244,10 +2668,10 @@
         const filtrada = !!(g.filtros[c] || g.condiciones[c]);
         const celda = el('th', { class: (num ? 'num' : '') + (filtrada ? ' filtrada' : ''), draggable: 'true', 'aria-sort': activa ? (g.desc ? 'descending' : 'ascending') : null },
           el('div', { class: 'th-contenido' },
-            el('button', { type: 'button', title: `Ordenar por ${c}. Arrastrá el encabezado para mover la columna.`, onclick: () => { if (activa && !g.desc) g.desc = true; else if (activa && g.desc) { g.orden = null; g.desc = false; } else { g.orden = c; g.desc = false; } g.desde = 0; cargar(); } },
-              c, activa ? (() => { const ic = icono('i-abajo'); if (!g.desc) ic.style.transform = 'rotate(180deg)'; return ic; })() : null),
-            el('button', { type: 'button', class: 'boton-filtro' + (filtrada ? ' activo' : ''), 'aria-label': `Filtrar ${c}`, 'aria-haspopup': 'dialog',
-              title: filtrada ? `Filtro aplicado: ${describirFiltro(c)}` : 'Filtrar como en Excel', onclick: ev => { ev.stopPropagation(); abrirFiltro(c, celda); } }, icono('i-filtro'))));
+            el('button', { type: 'button', title: `Ordenar por ${tituloColumna(c)}. Arrastrá el encabezado para mover la columna.`, onclick: () => { if (activa && !g.desc) g.desc = true; else if (activa && g.desc) { g.orden = null; g.desc = false; } else { g.orden = c; g.desc = false; } g.desde = 0; cargar(); } },
+              tituloColumna(c), activa ? (() => { const ic = icono('i-abajo'); if (!g.desc) ic.style.transform = 'rotate(180deg)'; return ic; })() : null),
+            el('button', { type: 'button', class: 'boton-filtro' + (filtrada ? ' activo' : ''), 'aria-label': `Filtrar ${tituloColumna(c)}`, 'aria-haspopup': 'dialog',
+              title: filtrada ? `Filtro aplicado: ${describirFiltro(c).replaceAll(c, tituloColumna(c))}` : 'Filtrar como en Excel', onclick: ev => { ev.stopPropagation(); abrirFiltro(c, celda); } }, icono('i-filtro'))));
         celda.addEventListener('dragstart', ev => { ev.dataTransfer.setData('text/plain', c); ev.dataTransfer.effectAllowed = 'move'; celda.classList.add('arrastrando'); });
         celda.addEventListener('dragend', () => celda.classList.remove('arrastrando'));
         celda.addEventListener('dragover', ev => { ev.preventDefault(); celda.classList.add('destino'); });
@@ -2256,41 +2680,42 @@
         return celda;
       };
       tabla.appendChild(el('thead', null, el('tr', null,
-        revisable ? el('th', { class: 'sel' }, todas) : null,
-        conOrigen ? el('th', { class: 'col-acciones', title: 'Excel de origen de la fila' }, 'Origen') : null,
+        seleccionable ? el('th', { class: 'sel' }, todas) : null,
+        conOrigen || conDetalle ? el('th', { class: 'col-acciones', title: 'Datos originales de la fila' }, 'Origen') : null,
         revisable ? el('th', null, el('button', { type: 'button', onclick: () => { g.orden = g.orden === '_estado' ? null : '_estado'; g.desde = 0; cargar(); } }, 'Revisión')) : null,
+        conSeguimiento ? el('th',null,w.desdeMesa?'Seguimiento y caso':'Caso a Sistemas') : null,
         indices.map(i => th(pagina.columnas[i])),
-        revisable ? el('th', null, obsDeDatos ? 'Observación de la revisión' : 'Observaciones') : null)));
+        conObservaciones ? th('_obs') : null)));
       const cuerpo = el('tbody');
       for (const f of pagina.filas) {
         const tr = el('tr', { class: (g.seleccion.has(f._fila) ? 'seleccionada ' : '') + f._estado + (cambiadas.has(f._fila) ? ' cambio' : '') });
         const casilla = el('input', { type: 'checkbox', checked: g.seleccion.has(f._fila), 'aria-label': 'Marcar fila', onchange: ev => { if (ev.target.checked) g.seleccion.add(f._fila); else g.seleccion.delete(f._fila); tr.classList.toggle('seleccionada', ev.target.checked); pintarAcciones(); } });
-        if (revisable) tr.appendChild(el('td', { class: 'sel' }, casilla));
-        if (conOrigen) tr.appendChild(el('td', { class: 'col-acciones' }, btn('', () => excelDeOrigen(e, info.tabla, f._fila, f.valores[['Comprobante', 'NumeroFactura', 'NumeroComprobanteImputacion'].map(c => pagina.columnas.indexOf(c)).find(i => i >= 0)]), 'fantasma icono chico boton-origen', { icono: 'i-planilla', aria: 'Excel de origen de esta fila', title: 'Bajar en Excel las filas del archivo original que forman esta fila' })));
+        if (seleccionable) tr.appendChild(el('td', { class: 'sel' }, casilla));
+        if (conOrigen || conDetalle) tr.appendChild(el('td', { class: 'col-acciones' },
+          conDetalle ? btn(conSeguimiento?'Ficha':'Ver',()=>conSeguimiento?abrirFicha(w,info,f._fila):verDetalleOriginal(w,info,[f._fila]),'fantasma chico',{icono:'i-planilla',aria:conSeguimiento?'Abrir ficha de esta fila':'Ver origen de esta fila',title:'Ver factura, imputaciones y registros originales disponibles'}) : null,
+          conOrigen ? btn('', () => excelDeOrigen(e, info.tabla, f._fila, f.valores[['Comprobante', 'NumeroFactura', 'NumeroComprobanteImputacion'].map(c => pagina.columnas.indexOf(c)).find(i => i >= 0)]), 'fantasma icono chico boton-origen', { icono: 'i-bajar', aria: 'Excel de origen de esta fila', title: 'Bajar en Excel las filas del archivo original que forman esta fila' }) : null));
         const origen = f._origen && f._origen !== 'manual' && f._estado !== 'pendiente' ? { version: 'de la versión anterior', cierre: 'del cierre anterior', importado: 'importada' }[f._origen] : null;
         if (revisable) tr.appendChild(el('td', { class: 'revision', title: origen ? 'Marca ' + origen : null },
           f._estado === 'revisada' ? el('span', { class: 'chip ok' }, icono('i-check'), 'Revisada') : f._estado === 'omitida' ? el('span', { class: 'chip' }, icono('i-ojo-tachado'), 'Omitida')
             : f._req === false ? el('span', { class: 'chip tenue', title: `No hace falta revisarla: ${textoRegla(info.revisar)}` }, 'No requiere') : el('span', { class: 'chip borde' }, 'Pendiente')));
+        if(conSeguimiento)tr.appendChild(el('td',{'data-seguimiento-fila':f._fila},contenidoSeguimiento((w.seguimiento||{})[String(f._fila)],()=>abrirFicha(w,info,f._fila),!!w.desdeMesa)));
         for (const i of indices) {
           const v = f.valores[i];
           const nombre = pagina.columnas[i];
           const num = pagina.tipos[i] === 'numero';
           const contenido = (nombre === 'Resultado' || nombre === 'Estado') && v ? celdaResultado(v) : num ? numeroLegible(v) : pagina.tipos[i] === 'fecha' ? fechaCorta(v) : v;
-          tr.appendChild(el('td', { class: (num ? 'num' : '') + (f._marcas.includes(nombre) ? ' resaltada' : ''), title: v && v.length > 36 ? v : null }, contenido));
+          tr.appendChild(el('td', { class: (num ? 'num' : '') + (f._marcas.includes(nombre) ? ' resaltada' : ''), title: v && v.length > 36 ? v : null }, esComprobante(nombre) || etiquetaDatoCopiable(nombre) ? comprobanteCopiable(v, etiquetaDatoCopiable(nombre) || 'Comprobante') : contenido));
         }
-        if (!revisable) { tr.style.cursor = 'default'; cuerpo.appendChild(tr); continue; }
-        const celdaObs = el('td', { class: 'obs', title: f._obs ? f._obs : 'Doble clic para escribir una observación' }, f._obs || '');
-        tr.appendChild(celdaObs);
-        tr.addEventListener('click', ev => { if (ev.target.closest('input,button')) return; casilla.checked = !casilla.checked; casilla.dispatchEvent(new Event('change')); });
-        celdaObs.addEventListener('dblclick', async ev => {
-          ev.stopPropagation();
-          const t = await pedirTexto('Observación', 'Lo que quieras anotar sobre esta fila.', f._obs || '', true);
-          if (t === null) return;
-          await marcar([f._fila], null, t);
-        });
+        if(conObservaciones)tr.appendChild(celdaObservacion(f,async texto=>{
+          const r=await api('POST',`/api/ejecuciones/${encodeURIComponent(e.id)}/triage`,{tabla:info.tabla,filas:[f._fila],estado:null,obs:texto});
+          for(const t of w.tablas)if(r.estados[t.tabla])t.estados=r.estados[t.tabla];
+          alCambiar();
+        }));
+        if(revisable)tr.addEventListener('click', ev => { if (ev.target.closest('input,button,textarea')) return; casilla.checked = !casilla.checked; casilla.dispatchEvent(new Event('change')); });
+        else tr.style.cursor='default';
         cuerpo.appendChild(tr);
       }
-      const columnasTotales = indices.length + (revisable ? 3 : 0) + (conOrigen ? 1 : 0);
+      const columnasTotales = indices.length + (seleccionable ? 1 : 0) + (revisable ? 1 : 0) + (conObservaciones ? 1 : 0) + (conSeguimiento ? 1 : 0) + (conOrigen || conDetalle ? 1 : 0);
       if (!pagina.filas.length) cuerpo.appendChild(el('tr', null, el('td', { colspan: String(columnasTotales), class: 'vacia' },
         g.filtro || hayFiltros() || (g.estado && g.estado !== 'revisar') ? 'Ninguna fila coincide con el filtro.' : g.estado === 'revisar' ? `No hay filas para revisar: todas dan ${info.revisar.salvo.join(' o ')}.` : 'Esta tabla está vacía: no hay nada para revisar.')));
       tabla.appendChild(cuerpo);
@@ -2317,6 +2742,12 @@
       pintarAcciones();
       const tras = cambiadas instanceof Set;
       pintarTabla(tras ? cambiadas : new Set(), !tras);
+        if(conSeguimiento&&pagina.filas.length){
+          const actual=pagina;
+          api('GET',`/api/ejecuciones/${encodeURIComponent(e.id)}/seguimiento?tabla=${encodeURIComponent(info.tabla)}&filas=${pagina.filas.map(f=>f._fila).join(',')}`,undefined,{silencioso:true})
+            .then(r=>{if(pagina!==actual||w.tabla!==info.tabla)return;w.seguimiento=r;for(const celda of marco.querySelectorAll('[data-seguimiento-fila]')){const fila=Number(celda.dataset.seguimientoFila);limpiar(celda);celda.appendChild(contenidoSeguimiento(r[String(fila)],()=>abrirFicha(w,info,fila),!!w.desdeMesa));}})
+            .catch(()=>{for(const celda of marco.querySelectorAll('[data-seguimiento-fila]'))ponerTexto(celda,'Abrí la ficha para consultar el seguimiento.');});
+        }
     };
     await cargar();
   }
@@ -2324,14 +2755,23 @@
   // paso 5
   // Armado del Excel en un renglón: qué filas, qué estado de revisión y qué columnas. Elegir una opción sólo cambia
   // su marca y la cuenta de filas (no se redibuja el formulario: así no parpadea).
-  async function pasoExportar(cont, w) {
+  async function exportarResultado(w, info) {
+    const cuerpo = el('div');
+    abrirModal({ titulo: `Exportar ${info.titulo}`, iconoNombre: 'i-bajar', ancho: true, cuerpo });
+    try { await pasoExportar(cuerpo, w, { tabla: info.tabla, consulta: consultaGrilla(w.grilla) }); }
+    catch (err) { limpiar(cuerpo).appendChild(el('p', { class: 'caja-error' }, err.message)); }
+  }
+
+  async function pasoExportar(cont, w, contexto = null) {
     const { e, reporte, cierre } = w;
     const base = `/api/ejecuciones/${encodeURIComponent(e.id)}`;
     const datos = await api('GET', `${base}/tablas`);
     w.tablas = datos.tablas;
     const revisables = datos.tablas.filter(t => t.revisable !== false);
-    const elegibles = [...revisables, ...datos.tablas.filter(t => t.revisable === false)];
-    const op = { tabla: (elegibles.find(t => t.principal) || elegibles[0] || {}).tabla, filas: null, valores: null, estados: new Set(['pendiente', 'revisada', 'omitida']), conObs: false, columnas: 'vista', resumen: true };
+    const elegibles = [...revisables, ...datos.tablas.filter(t => t.revisable === false)].filter(t => !contexto || t.tabla === contexto.tabla);
+    if (contexto) datos.tablas = elegibles;
+    const estadoVista = contexto && contexto.consulta.get('estado');
+    const op = { tabla: (elegibles.find(t => t.principal) || elegibles[0] || {}).tabla, filas: contexto ? 'vista' : null, valores: null, estados: new Set(estadoVista ? [estadoVista] : ['pendiente', 'revisada', 'omitida']), conObs: false, columnas: 'vista', resumen: !contexto };
     let actual = null;
     let total = 0;
     let turno = 0;
@@ -2339,29 +2779,46 @@
     const cuenta = el('div', { class: 'cuenta-exportar', role: 'status' }, icono('i-planilla'), el('span', null, 'Contando filas…'));
     const consulta = () => {
       const { info, colValores } = actual;
-      const q = new URLSearchParams({ tabla: info.tabla });
+      const q = new URLSearchParams(contexto && op.filas === 'vista' ? contexto.consulta : {});
+      q.delete('estado'); q.delete('estados'); q.delete('conObs');
+      q.set('tabla', info.tabla);
       if (op.filas === 'revisar') q.set('requiere', '1');
       if (op.filas === 'valores' && colValores && op.valores) q.set('filtros', JSON.stringify({ [colValores]: [...op.valores] }));
       if (info.revisable !== false && op.estados.size < 3) q.set('estados', [...op.estados].join(','));
       if (op.conObs) q.set('conObs', '1');
       return q;
     };
-    const descargarElegido = async () => {
+    const consultaExportacion = () => {
       const { info, vista, informativas } = actual;
       const q = consulta();
       q.set('columnas', JSON.stringify(op.columnas === 'vista' ? vista.visibles : info.columnas));
       if (op.resumen && informativas.length) q.set('resumen', '1');
+      return q;
+    };
+    const descargarElegido = async () => {
+      const { info } = actual;
+      const q = consultaExportacion();
       try { await descargar(`${base}/exportar-vista?${q}`, `Excel de ${info.titulo}`, total > 20000 ? `${n(total)} filas: puede tardar unos segundos.` : `${n(total)} filas.`); } catch (err) { avisarError(err); }
     };
     const botonDescargar = btn('Descargar Excel', descargarElegido, 'primario', { icono: 'i-bajar' });
+    const botonPdf = btn('Exportar a PDF', () => {
+      const q = consultaExportacion();
+      q.set('formato', 'pdf');
+      window.open(base + '/exportar-vista?' + q, '_blank', 'noopener');
+    }, '', { icono: 'i-factura' });
+    const habilitarExportacion = habilitar => {
+      botonDescargar.disabled = !habilitar;
+      botonPdf.disabled = !habilitar;
+    };
     const ponerCuenta = (texto, nodoNumero) => {
       cuenta.classList.remove('contando');
       limpiar(cuenta).append(icono('i-planilla'), el('span', null, nodoNumero || '', texto));
     };
     const contar = async () => {
       const mio = ++turno;
-      if (actual.info.revisable !== false && !op.estados.size) { total = 0; ponerCuenta('Elegí al menos un estado de revisión.'); botonDescargar.disabled = true; return; }
-      if (op.filas === 'valores' && op.valores && !op.valores.size) { total = 0; ponerCuenta('Elegí al menos un valor.'); botonDescargar.disabled = true; return; }
+      habilitarExportacion(false);
+      if (actual.info.revisable !== false && !op.estados.size) { total = 0; ponerCuenta('Elegí al menos un estado de revisión.'); return; }
+      if (op.filas === 'valores' && !op.valores?.size) { total = 0; ponerCuenta('Elegí al menos un valor.'); return; }
       cuenta.classList.add('contando');
       const q = consulta();
       q.set('cantidad', '1');
@@ -2369,10 +2826,10 @@
         const r = await api('GET', `${base}/tablas/${actual.info.tabla}?${q}`, undefined, { silencioso: true });
         if (mio !== turno) return;
         total = r.total;
-        if (total) ponerCuenta(total === 1 ? ' va a salir en el Excel.' : ' van a salir en el Excel.', el('b', null, total === 1 ? 'Una fila' : `${n(total)} filas`));
+        if (total) ponerCuenta(total === 1 ? ' seleccionada.' : ' seleccionadas.', el('b', null, total === 1 ? 'Una fila' : `${n(total)} filas`));
         else ponerCuenta('Ninguna fila cumple lo elegido.');
-        botonDescargar.disabled = !total;
-      } catch (err) { if (mio === turno) { ponerCuenta(err.message); botonDescargar.disabled = true; } }
+        habilitarExportacion(Boolean(total));
+      } catch (err) { if (mio === turno) ponerCuenta(err.message); }
     };
     // Una opción de radio con forma de tarjeta (todas de la misma altura; el detalle va en una línea).
     const opcion = (grupo, valor, titulo, detalle, alElegir) => {
@@ -2384,7 +2841,7 @@
     const armar = () => {
       const info = datos.tablas.find(t => t.tabla === op.tabla);
       limpiar(formulario);
-      if (!info) { formulario.appendChild(el('p', { class: 'muted' }, 'Esta corrida no dejó tablas para exportar.')); botonDescargar.disabled = true; return; }
+      if (!info) { formulario.appendChild(el('p', { class: 'muted' }, 'Esta corrida no dejó tablas para exportar.')); habilitarExportacion(false); return; }
       const regla = info.revisar;
       const colValores = (regla && regla.columna) || ['Resultado', 'Estado', 'Motivo'].find(c => info.columnas.includes(c)) || null;
       if (op.filas === null || (op.filas === 'revisar' && !regla) || (op.filas === 'valores' && !colValores)) op.filas = regla ? 'revisar' : 'todas';
@@ -2412,6 +2869,7 @@
         } catch (err) { valoresPedidos = false; limpiar(cajaValores); avisarError(err); }
       };
       const columnaFilas = el('div', { class: 'col-exportar' }, el('h3', null, icono('i-tabla'), 'Qué filas'),
+        contexto ? opcion('filas', 'vista', 'Las del filtro actual', 'Todas las filas que cumplen los filtros de este resultado, sin limitarse a la página visible') : null,
         regla ? opcion('filas', 'revisar', 'Para revisar', `${n(info.aRevisar)} filas: las que no dan ${regla.salvo.join(' ni ')}`, mostrarValores) : null,
         opcion('filas', 'todas', 'Todas', `${n(info.filas)} filas de la tabla`, mostrarValores),
         colValores ? opcion('filas', 'valores', `Por ${colValores}`, 'Marcás los valores que querés', mostrarValores) : null,
@@ -2430,10 +2888,28 @@
         el('select', { id: 'exp-tabla', class: 'selector', onchange: ev => { op.tabla = ev.target.value; op.filas = null; op.valores = null; armar(); } },
           elegibles.map(t => el('option', { value: t.tabla, text: (t.hoja && t.hoja !== t.titulo ? `${t.titulo} (${t.hoja})` : t.titulo) + ` · ${n(t.filas)} filas`, selected: t.tabla === op.tabla })))) : null;
       formulario.classList.toggle('sin-revision', !columnaRevision);
-      formulario.append(...[selTabla, columnaFilas, columnaRevision, columnaColumnas, el('div', { class: 'pie-armado' }, cuenta, botonDescargar)].filter(Boolean));
+      formulario.append(...[selTabla, columnaFilas, columnaRevision, columnaColumnas, el('div', { class: 'pie-armado' }, cuenta, el('div', { class: 'acciones-fila' }, botonPdf, botonDescargar))].filter(Boolean));
       mostrarValores();
+      pintarPedido();
       contar();
     };
+    const zonaPedido = el('div');
+    const pintarPedido = () => {
+      limpiar(zonaPedido);
+      if (e.reporte !== 'controles_sga' || op.tabla !== 'netos_mora') return;
+      zonaPedido.appendChild(el('div', { class: 'tarjeta' }, el('h3', null, 'Pedido de corrección de Mora'),
+        el('p', null, 'Incluye todos los casos de Mora de esta ejecución, con las columnas y los valores originales, la factura y todas sus imputaciones disponibles. Los campos observados se resaltan en anaranjado. El pedido no usa los filtros de la exportación.'),
+        el('p', null, 'Descargá el Excel y el mensaje predeterminado juntos. Revisá el pedido y copiá el texto para cargarlo en Sistemas.'),
+        btn('Descargar pedido para Sistemas', () => descargar(`${base}/pedido-mora`, 'Pedido de corrección de Mora', 'Excel original y texto de solicitud en un archivo comprimido.'), 'primario', { icono: 'i-bajar' }),
+        el('p', { class: 'muted' }, 'Después de analizar y completar el Excel, registrá el pedido y adjuntá el archivo desde la solapa Casos.')));
+    };
+    if (contexto) {
+      cont.append(intro('i-bajar', 'Estas opciones corresponden únicamente a este resultado. Elegí las filas y columnas para descargar el Excel o guardar el PDF.'),
+        el('div', { class: 'tarjeta tarjeta-exportar' }, formulario), zonaPedido,
+        btn('Descargar resultado completo', () => descargar(`${base}/exportar?tabla=${encodeURIComponent(contexto.tabla)}`, 'Resultado completo', 'Todas las filas y columnas de esta tabla, con la revisión y las observaciones.'), 'fantasma', { icono: 'i-planilla' }));
+      armar();
+      return;
+    }
     const libros = [...new Set(datos.tablas.map(t => t.archivo).filter(Boolean))];
     const sinOmitidas = el('input', { type: 'checkbox', id: 'sin-omitidas' });
     const listaLibros = el('div', { class: 'lista-descargas' });
@@ -2459,8 +2935,9 @@
         aviso(r.final ? `Listo: esta versión es el resultado final de ${reporte.nombre}.` : 'Ya no es el resultado final.', r.final ? 'ok' : 'info');
       } catch (err) { avisarError(err); ev.target.checked = !ev.target.checked; }
     } });
-    cont.append(...[intro('i-bajar', 'Armá el Excel que necesitás: qué filas, qué estado de revisión y qué columnas. Sale con la columna Revisión y tus observaciones.'),
+    cont.append(...[intro('i-bajar', 'Elegí las filas y columnas. Descargá un Excel o guardá un PDF para auditoría, con la revisión y las observaciones.'),
       el('div', { class: 'tarjeta tarjeta-exportar' }, formulario),
+      zonaPedido,
       libros.length ? el('details', { class: 'avanzadas' },
         el('summary', null, icono('i-capas'), el('span', null, 'Libros completos del reporte ', el('span', { class: 'muted' }, '(todas las solapas y todas las filas, con tu revisión)')), icono('i-abajo', 'flecha')),
         el('div', { class: 'contenido' }, el('label', { class: 'casilla', for: 'sin-omitidas', style: 'margin-bottom:8px' }, sinOmitidas, el('span', null, 'Sin las filas omitidas')), listaLibros)) : null,
@@ -2532,6 +3009,308 @@
     pintar();
   }
 
+  // ---------------------------------------------------------------- seguimiento de casos
+  const ESTADOS_CASO = { borrador: 'Borrador', enviado: 'Enviado', en_analisis: 'En análisis', pendiente_validar: 'Pendiente de validar', cerrado: 'Cerrado', no_corresponde: 'No corresponde corrección' };
+
+  function camposCaso(caso = {}) {
+    const cuerpo = el('div', { class: 'caso-formulario' });
+    const entradas = {};
+    const campo = (clave, titulo, tipo = 'text', largo = false) => {
+      const id = 'caso-' + clave;
+      const input = tipo === 'textarea' ? el('textarea', { id, rows: 4, value: caso[clave] || '' }) :
+        tipo === 'estado' ? el('select', { id }, Object.entries(ESTADOS_CASO).map(([v,t]) => el('option', { value: v, selected: v === (caso.estado || 'borrador') }, t))) :
+          el('input', { id, type: tipo, value: caso[clave] || '', maxlength: clave === 'titulo' ? 200 : clave === 'numero' ? 100 : undefined });
+      entradas[clave] = input;
+      cuerpo.appendChild(el('div', { class: 'campo' + (largo ? ' caso-ancho' : '') }, el('label', { for: id }, titulo), input));
+    };
+    campo('titulo', 'Título del caso', 'text', true);
+    campo('numero', 'N.º de caso en InvGate'); campo('estado', 'Estado del caso', 'estado');
+    campo('fechaEnvio', 'Fecha de envío', 'date'); campo('url', 'Enlace del ticket');
+    if (!caso.pedidoEnviado) campo('detalle', 'Mensaje del pedido', 'textarea', true);
+    campo('respuesta', 'Respuesta de Sistemas', 'textarea', true);
+    campo('observaciones', 'Observaciones de seguimiento', 'textarea', true);
+    campo('validacion', 'Validación de la corrección', 'textarea', true);
+    campo('motivoCierre', 'Motivo por el que no corresponde corregir', 'textarea', true);
+    cuerpo.appendChild(el('p', { class: 'muted caso-ancho' }, 'Para un caso enviado, completá el número de InvGate y la fecha de envío. Para cerrarlo, registrá la validación de la corrección. Si no corresponde corregir, dejá el motivo.'));
+    return { cuerpo, valores: () => Object.fromEntries(Object.entries(entradas).map(([k,nodo]) => [k,nodo.value])) };
+  }
+
+  async function solicitudCaso(ruta,cuerpo){
+    try{return await api('POST',ruta,cuerpo);}catch(err){if(err.casos?.length)return {casosExistentes:err.casos};throw err;}
+  }
+  function mostrarCasosExistentes(casos){
+    abrirModal({titulo:'Este comprobante ya tiene un caso',iconoNombre:'i-mensaje',cuerpo:el('div',null,
+      el('p',null,'No se creó un pedido duplicado. Podés continuar el seguimiento y adjuntar el nuevo Excel en el caso existente.'),
+      casos.map(c=>el('div',{class:'caso-origen'},el('b',null,c.numero?'Ticket '+c.numero:c.titulo),el('p',null,c.titulo),btn('Abrir caso',()=>abrirCasoRelacionado(c),'primario')))),
+      pie:[btn('Cerrar',()=>$('#modal').close(),'fantasma')]});
+  }
+  async function crearCasoSeleccion(w, info, filas) {
+    try {
+      const elegidas = [...filas];
+      if (!elegidas.length) { aviso('Tildá al menos una fila para crear el caso.', 'atencion'); return; }
+      const c = await tareas.correr({ clave: 'caso-seleccion:' + w.e.id + ':' + info.tabla, titulo: 'Creando caso con los comprobantes seleccionados', detalle: 'Preparando el Excel y los datos originales. Podés seguir trabajando; el caso aparecerá al terminar.' },
+          () => solicitudCaso('/api/casos/seleccion', { origen: { ejecucionId: w.e.id, tabla: info.tabla, filas: elegidas } }));
+      if (!c) return;
+        if(c.casosExistentes){mostrarCasosExistentes(c.casosExistentes);return;}
+      const modal = $('#modal'); if (modal.open) modal.close();
+      aviso('Caso creado con los comprobantes seleccionados.', 'ok');
+      location.hash = '#/casos/' + c.id;
+    } catch (err) { avisarError(err); }
+  }
+
+  function generarCaso(w, info) {
+    const archivo = el('input', { type: 'file', accept: '.xlsx,.xlsm', 'aria-label': 'Elegir Excel analizado para generar el caso' });
+    const origen = { ejecucionId: w.e.id, tabla: info.tabla, filas: w.tabla === info.tabla && w.grilla ? [...w.grilla.seleccion] : [] };
+    archivo.addEventListener('change', async () => {
+      const f = archivo.files[0];
+      if (!f) return;
+      try {
+        if (!f.size || f.size > 10 * 1024 * 1024) throw new Error('Elegí un Excel analizado de hasta 10 MB.');
+        const caso = await tareas.correr({ clave: 'generar-caso:' + w.e.id + ':' + info.tabla, titulo: 'Generando caso con el archivo analizado' }, async () => {
+          const contenido = await new Promise((resolve,reject) => { const lector = new FileReader(); lector.onload = () => resolve(String(lector.result).split(',')[1]); lector.onerror = () => reject(new Error('No se pudo leer el Excel.')); lector.readAsDataURL(f); });
+          return solicitudCaso('/api/casos/generar', { origen, archivo: { nombre: f.name, contenido } });
+        });
+        if (!caso) return;
+        if(caso.casosExistentes){mostrarCasosExistentes(caso.casosExistentes);return;}
+        const modal = $('#modal');
+        if (modal.open) modal.close();
+        aviso('Caso generado. Completá el N.º de InvGate cuando cargues el ticket.', 'ok');
+        location.hash = '#/casos/' + caso.id;
+      } catch (err) { avisarError(err); }
+    });
+    archivo.click();
+  }
+
+  async function registrarCasoResultado(w, info) {
+    try {
+      const origen = { ejecucionId: w.e.id, tabla: info.tabla, filas: [...w.grilla.seleccion] };
+      const casos = await api('GET', '/api/casos');
+      const titulo = el('input', { id: 'caso-nuevo-titulo', type: 'text', value: info.titulo + ' · ' + (w.cierre.periodo || ''), maxlength: 200 });
+      const detalle = el('textarea', { id: 'caso-nuevo-detalle', rows: 4 });
+      const existente = el('select', { id: 'caso-existente' }, el('option', { value: '' }, 'Elegí un caso'),
+        casos.map(c => el('option', { value: c.id }, `${c.numero ? 'N.º ' + c.numero : 'Borrador'} · ${c.titulo} · ${ESTADOS_CASO[c.estado]}`)));
+      const m = abrirModal({ titulo: 'Registrar caso de corrección', iconoNombre: 'i-mensaje', ancho: true,
+        cuerpo: el('div', null,
+          el('p', null, `${info.titulo}. ${origen.filas.length ? 'Se guardará una copia de las ' + n(origen.filas.length) + ' filas seleccionadas.' : 'Se vinculará este resultado. Seleccioná filas en la tabla si querés conservar una copia de las diferencias específicas.'}`),
+          el('div', { class: 'campo' }, el('label', { for: 'caso-nuevo-titulo' }, 'Título del nuevo caso'), titulo),
+          el('div', { class: 'campo' }, el('label', { for: 'caso-nuevo-detalle' }, 'Detalle del pedido'), detalle),
+          casos.length ? el('div', { class: 'campo', style: 'margin-top:16px' }, el('label', { for: 'caso-existente' }, 'O vincular este resultado a un caso existente'), existente) : null),
+        pie: [btn('Cancelar', () => m.cerrar(), 'fantasma'),
+          casos.length ? btn('Vincular al caso elegido', async () => {
+            try {
+              const c = casos.find(c => c.id === existente.value);
+              if (!c) { aviso('Elegí el caso al que querés agregar este resultado.', 'atencion'); return; }
+              await api('POST', `/api/casos/${c.id}/origenes`, { version: c.version, origenes: [origen] });
+              m.cerrar(); location.hash = '#/casos/' + c.id;
+            } catch (err) { avisarError(err); }
+          }) : null,
+          btn('Guardar como borrador', async () => {
+            try {
+              const c = await api('POST', '/api/casos', { titulo: titulo.value, detalle: detalle.value, origenes: [origen] });
+              m.cerrar(); location.hash = '#/casos/' + c.id;
+            } catch (err) { avisarError(err); }
+          }, 'primario')].filter(Boolean) });
+    } catch (err) { avisarError(err); }
+  }
+
+  const normalizarCaso = v => String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es');
+  function filasHistorialCasos(casos) {
+    return casos.flatMap(c => (c.identificaciones && c.identificaciones.length ? c.identificaciones : [{}]).map(i => ({
+      caso:c, numero:c.numero||'', titulo:c.titulo||'', comprobante:i.comprobante||'', cuit:i.cuit||'', razonSocial:i.razonSocial||'',
+      estado:ESTADOS_CASO[c.estado]||c.estado, envio:fechaCorta(c.fechaEnvio)||'',
+      periodos:[...new Set(c.origenes.map(o=>o.periodo).filter(Boolean))].map(periodoLargo).join(', '), actualizado:fechaCorta(c.actualizado)
+    })));
+  }
+  function coincideHistorialCaso(f,texto,estadoCaso,periodo,filtros={}) {
+    if(estadoCaso && f.caso.estado!==estadoCaso)return false;
+    if(periodo && !f.caso.origenes.some(o=>o.periodo===periodo))return false;
+    for(const [col,valores] of Object.entries(filtros))if(!valores.includes(f[col]||''))return false;
+    const q=normalizarCaso(texto).trim().replace(/^#/,'');
+    if(/^[\d\s.-]{7,}$/.test(q) && f.cuit.replace(/\D/g,'').includes(q.replace(/\D/g,'')))return true;
+    return !q || normalizarCaso([f.numero,f.titulo,f.comprobante,f.cuit,f.cuit.replace(/\D/g,''),f.razonSocial,f.caso.detalle,f.caso.observaciones,...f.caso.origenes.map(o=>o.titulo)].join(' ')).includes(q);
+  }
+  // Fin de las filas del historial de casos
+
+  async function vistaCasos(identificador) {
+    const sello = nuevoSello();estado.w=null;
+    if(identificador==='enviado'){vistaRegistrarPedido(sello);return;}
+    if(identificador){await vistaDetalleCaso(identificador,sello);return;}
+    const casos=await api('GET','/api/casos');if(!vigente(sello))return;
+    const main=pantallaNueva();
+    main.appendChild(el('div',{class:'encabezado'},el('div',null,el('h1',null,'Historial de casos'),
+      el('p',{class:'sub'},'Mensajes, archivos enviados y números de ticket de InvGate.')),
+      el('div',{class:'acciones-fila'},enlace('Crear borrador','#/casos/nuevo','btn fantasma','i-mas'),enlace('Registrar pedido enviado','#/casos/enviado','btn primario','i-mensaje'))));
+    const buscar=el('input',{type:'search',class:'entrada-texto',placeholder:'Buscar por comprobante, CUIT, razón social, N.º de caso o título','aria-label':'Buscar casos'});
+    const selEstado=el('select',{class:'selector','aria-label':'Filtrar casos por estado'},el('option',{value:''},'Todos los estados'),Object.entries(ESTADOS_CASO).map(([v,t])=>el('option',{value:v},t)));
+    const periodos=[...new Set(casos.flatMap(c=>c.origenes.map(o=>o.periodo)).filter(Boolean))].sort().reverse();
+    const selPeriodo=el('select',{class:'selector','aria-label':'Filtrar casos por período'},el('option',{value:''},'Todos los períodos'),periodos.map(p=>el('option',{value:p},periodoLargo(p))));
+    const columnas=[['numero','N.º de caso (InvGate)'],['titulo','Caso'],['comprobante','Comprobante'],['cuit','CUIT'],['razonSocial','Razón social'],['estado','Estado'],['envio','Envío'],['periodos','Períodos'],['actualizado','Último cambio']];
+    const filas=filasHistorialCasos(casos), filtros={};let desde=0,espera;
+    const lista=el('div',{class:'tarjeta caso-tabla historial-casos'}),pie=el('div',{class:'acciones-fila'}),activos=el('div',{class:'filtros-activos'});
+    const coincide=(f,sin)=>coincideHistorialCaso(f,buscar.value,selEstado.value,selPeriodo.value,Object.fromEntries(Object.entries(filtros).filter(([k])=>k!==sin)));
+    const filtrar=(col,titulo,ancla)=>{
+      const candidatos=[...new Set(filas.filter(f=>coincide(f,col)).map(f=>f[col]||''))].sort((a,b)=>a.localeCompare(b,'es',{numeric:true}));
+      const elegidos=new Set(filtros[col]||candidatos),busqueda=el('input',{type:'search',class:'entrada-texto',placeholder:'Buscar un valor','aria-label':'Buscar valores de '+titulo});
+      const opciones=el('div',{class:'pf-lista'}),todo=el('input',{type:'checkbox','aria-label':'Seleccionar todos los valores'});
+      const visibles=()=>candidatos.filter(v=>normalizarCaso(v).includes(normalizarCaso(busqueda.value)));
+      const pintarValores=()=>{
+        limpiar(opciones);const valores=visibles();todo.checked=valores.length>0&&valores.every(v=>elegidos.has(v));todo.indeterminate=valores.some(v=>elegidos.has(v))&&!todo.checked;
+        for(const valor of valores)opciones.appendChild(el('label',{class:'casilla'},el('input',{type:'checkbox',checked:elegidos.has(valor),onchange:ev=>{if(ev.target.checked)elegidos.add(valor);else elegidos.delete(valor);pintarValores();}}),el('span',null,valor||'(vacías)')));
+        if(!valores.length)opciones.appendChild(el('p',{class:'muted'},'No hay valores con esa búsqueda.'));
+      };
+      busqueda.addEventListener('input',pintarValores);todo.addEventListener('change',()=>{for(const v of visibles())if(todo.checked)elegidos.add(v);else elegidos.delete(v);pintarValores();});
+      abrirPopoverFiltro(ancla,[el('div',{class:'pf-titulo'},icono('i-filtro'),el('b',null,titulo)),busqueda,el('label',{class:'casilla'},todo,el('span',null,'Seleccionar todo')),opciones,
+        el('div',{class:'pf-pie'},btn('Quitar filtro',()=>{delete filtros[col];desde=0;cerrarPopoverFiltro();pintar();},'fantasma chico',{disabled:!filtros[col]}),
+          btn('Aplicar',()=>{const seleccion=busqueda.value.trim()?visibles().filter(v=>elegidos.has(v)):[...elegidos];if(!seleccion.length){aviso('Marcá al menos un valor.','atencion');return;}if(seleccion.length===candidatos.length)delete filtros[col];else filtros[col]=seleccion;desde=0;cerrarPopoverFiltro();pintar();},'primario chico'))],'casos-'+col,'Filtrar '+titulo);
+      pintarValores();busqueda.focus();
+    };
+    const pintar=()=>{
+      const scroll=[lista.scrollTop,lista.scrollLeft];limpiar(lista);limpiar(pie);limpiar(activos);
+      const filtradas=filas.filter(f=>coincide(f));
+      for(const [col,titulo] of columnas)if(filtros[col])activos.appendChild(el('span',{class:'chip-filtro'},titulo+': '+(filtros[col].length===1?(filtros[col][0]||'(vacías)'):filtros[col].length+' valores'),btn('',()=>{delete filtros[col];desde=0;pintar();},'fantasma icono chico',{icono:'i-x',aria:'Quitar filtro '+titulo})));
+      const cabecera=el('tr');
+      for(const [col,titulo] of columnas){const th=el('th');th.append(el('span',null,titulo),btn('',ev=>filtrar(col,titulo,ev.currentTarget),'icono chico '+(filtros[col]?'primario':'fantasma'),{icono:'i-filtro',aria:'Filtrar '+titulo,title:'Filtrar '+titulo}));cabecera.appendChild(th);}
+      const cuerpo=el('tbody');
+      for(const f of filtradas.slice(desde,desde+100))cuerpo.appendChild(el('tr',null,
+        el('td',null,enlace(f.numero||'Sin N.º todavía','#/casos/'+f.caso.id,'')),el('td',null,enlace(f.titulo,'#/casos/'+f.caso.id,'')),
+        el('td',null,f.comprobante?comprobanteCopiable(f.comprobante):'—'),el('td',null,f.cuit?comprobanteCopiable(f.cuit,'CUIT'):'—'),el('td',null,f.razonSocial?comprobanteCopiable(f.razonSocial,'Nombre del socio'):'—'),
+        el('td',null,f.estado),el('td',null,f.envio||'—'),el('td',null,f.periodos||'—'),el('td',null,f.actualizado)));
+      if(!filtradas.length)cuerpo.appendChild(el('tr',null,el('td',{colspan:columnas.length},casos.length?'No hay casos con esos filtros.':'Todavía no hay casos registrados.')));
+      lista.appendChild(el('table',{class:'tabla-simple'},el('thead',null,cabecera),cuerpo));lista.scrollTop=scroll[0];lista.scrollLeft=scroll[1];
+      const cantidadCasos=new Set(filtradas.map(f=>f.caso.id)).size;
+      pie.append(el('span',{class:'muted'},`${filtradas.length?desde+1:0} a ${Math.min(desde+100,filtradas.length)} de ${filtradas.length} ${filtradas.length===1?'registro':'registros'} · ${cantidadCasos} ${cantidadCasos===1?'caso':'casos'}`),
+        btn('Anterior',()=>{desde=Math.max(0,desde-100);pintar();},'fantasma chico',{disabled:desde===0}),btn('Siguiente',()=>{desde+=100;pintar();},'fantasma chico',{disabled:desde+100>=filtradas.length}));
+    };
+    const actualizar=()=>{desde=0;cerrarPopoverFiltro();pintar();};buscar.addEventListener('input',()=>{clearTimeout(espera);espera=setTimeout(actualizar,180);});selEstado.addEventListener('change',actualizar);selPeriodo.addEventListener('change',actualizar);
+    main.append(el('div',{class:'acciones-fila',style:'margin-bottom:16px'},buscar,selEstado,selPeriodo,btn('Quitar filtros',()=>{buscar.value='';selEstado.value='';selPeriodo.value='';for(const k of Object.keys(filtros))delete filtros[k];actualizar();},'fantasma chico')),activos,lista,pie);
+    pintar();
+  }
+
+  function vistaRegistrarPedido(sello) {
+    if (!vigente(sello)) return;
+    const main = pantallaNueva();
+    main.appendChild(el('div', { class: 'encabezado' }, el('div', null, el('h1', null, 'Registrar pedido enviado'),
+      el('p', { class: 'sub' }, 'Guardá el mismo mensaje y el archivo que cargaste en InvGate, junto con el número de ticket que te asignó.')),
+      enlace('Volver a casos', '#/casos', 'btn fantasma', 'i-volver')));
+    const formulario = el('div', { class: 'caso-formulario' });
+    const campos = {};
+    const campo = (clave, etiqueta, tipo='text', ancho=false) => {
+      const id = 'pedido-enviado-' + clave;
+      const input = tipo === 'textarea' ? el('textarea', { id, rows: 7 }) : el('input', { id, type: tipo });
+      campos[clave] = input;
+      formulario.appendChild(el('div', { class: 'campo' + (ancho ? ' caso-ancho' : '') }, el('label', { for: id }, etiqueta), input));
+    };
+    campo('titulo', 'Título del pedido', 'text', true);
+    campo('numero', 'N.º de ticket asignado por InvGate');
+    campo('fechaEnvio', 'Fecha de envío a Sistemas', 'date');
+    campo('url', 'Enlace del ticket (opcional)', 'text', true);
+    campo('detalle', 'Mensaje exacto que enviaste a Sistemas', 'textarea', true);
+    campo('archivo', 'Archivo analizado que adjuntaste al ticket', 'file', true);
+    const error = el('p', { class: 'caja-error oculto', role: 'alert' });
+    const guardar = btn('Guardar pedido en el historial', async () => {
+      error.classList.add('oculto');
+      const archivo = campos.archivo.files[0];
+      try {
+        if (!campos.titulo.value.trim() || !campos.numero.value.trim() || !campos.fechaEnvio.value || !campos.detalle.value.trim()) throw new Error('Completá el título, el número de InvGate, la fecha y el mensaje enviado.');
+        if (!archivo || !archivo.size || archivo.size > 10 * 1024 * 1024) throw new Error('Elegí el archivo que enviaste a Sistemas, de hasta 10 MB.');
+        const c = await tareas.correr({ clave: 'registrar-pedido-enviado', titulo: 'Guardando mensaje, archivo y número de ticket' }, async () => {
+          const contenido = await new Promise((resolve,reject) => { const lector = new FileReader(); lector.onload = () => resolve(String(lector.result).split(',')[1]); lector.onerror = () => reject(new Error('No se pudo leer el archivo.')); lector.readAsDataURL(archivo); });
+          return api('POST', '/api/casos/pedido', { titulo: campos.titulo.value, numero: campos.numero.value, fechaEnvio: campos.fechaEnvio.value,
+            url: campos.url.value, detalle: campos.detalle.value, archivo: { nombre: archivo.name, contenido } });
+        });
+        if (!c) return;
+        aviso('Pedido guardado con su mensaje, archivo y número de InvGate.', 'ok');
+        location.hash = '#/casos/' + c.id;
+      } catch (err) { error.textContent = err.message; error.classList.remove('oculto'); }
+    }, 'primario', { icono: 'i-check' });
+    main.appendChild(el('div', { class: 'tarjeta caso-seccion' }, formulario, error,
+      el('p', { class: 'muted' }, 'Se guardará una copia del archivo y del mensaje original para consultarlos durante el seguimiento.'), guardar));
+  }
+
+  async function vistaDetalleCaso(identificador, sello) {
+    const nuevo = identificador === 'nuevo';
+    const c = nuevo ? {} : await api('GET', '/api/casos/'+encodeURIComponent(identificador));
+    if (!vigente(sello)) return;
+    const main = pantallaNueva();
+    main.appendChild(el('div', { class: 'encabezado' }, el('div',null,el('h1',null,nuevo ? 'Nuevo caso' : c.titulo),el('p',{class:'sub'},nuevo ? 'Podés empezar como borrador y agregar el número de InvGate después.' : (c.numero ? 'InvGate N.º '+c.numero+' · ' : '')+ESTADOS_CASO[c.estado])),enlace('Volver a casos','#/casos','btn fantasma','i-volver')));
+    if (c.archivoAnalizado) {
+      main.appendChild(el('div', { class: 'tarjeta caso-seccion' }, el('h2', null, c.seleccion ? 'Archivo de los comprobantes seleccionados' : 'Archivo analizado del caso'),
+        btn(c.archivoAnalizado.nombre, () => descargar(`/api/casos/${c.id}/adjuntos/${c.archivoAnalizado.archivoId}`, c.archivoAnalizado.nombre), 'primario', { icono: 'i-bajar' }),
+        el('p', { class: 'muted' }, 'El caso ya está guardado. Podés revisar el título y el mensaje y completar el N.º de ticket asignado por InvGate.')));
+    }
+    if (c.pedidoEnviado) {
+      const p = c.pedidoEnviado;
+      main.appendChild(el('section', { class: 'tarjeta caso-seccion' }, el('h2', null, 'Pedido enviado registrado'),
+        el('p', null, el('b', null, 'InvGate N.º ' + p.numero), ' · ' + fechaCorta(p.fechaEnvio)),
+        el('h3', null, 'Mensaje enviado a Sistemas'), el('pre', { class: 'caso-mensaje' }, p.mensaje),
+        btn('Descargar archivo enviado: ' + p.nombreArchivo, () => descargar(`/api/casos/${c.id}/adjuntos/${p.archivoId}`, p.nombreArchivo), 'primario', { icono: 'i-bajar' })));
+    }
+    const form = camposCaso(c);
+    let editado = false;
+    form.cuerpo.addEventListener('input',()=>{editado=true;});form.cuerpo.addEventListener('change',()=>{editado=true;});
+    const guardar = btn('Guardar caso',async()=>{
+      try {
+        const datos = form.valores();
+        const guardado = await api(nuevo?'POST':'PATCH',nuevo?'/api/casos':'/api/casos/'+c.id,{...datos,...(nuevo?{}:{version:c.version})});
+        aviso('Caso guardado.','ok');editado=false;
+        if(nuevo) location.hash='#/casos/'+guardado.id; else await vistaCasos(c.id);
+      } catch(err){avisarError(err);}
+    },'primario',{icono:'i-check'});
+    main.appendChild(el('div',{class:'tarjeta caso-seccion'},form.cuerpo,el('div',{class:'acciones-fila'},guardar,
+      c.url ? enlace('Abrir ticket en InvGate',c.url,'btn fantasma','i-der') : null)));
+    if(nuevo)return;
+    if(c.extractoOriginal){
+      const original=c.extractoOriginal;
+      main.appendChild(el('section',{class:'tarjeta caso-seccion'},el('h2',null,'Datos originales del caso'),
+        el('p',null,'Copia guardada de los comprobantes seleccionados y sus registros relacionados. Conserva las columnas, los valores y los formatos de las celdas del archivo de entrada, sin agregar resaltados ni correcciones.'),
+        btn('Descargar extracto original',()=>descargar(`/api/casos/${c.id}/adjuntos/${original.archivoId}`,original.nombre),'primario',{icono:'i-bajar'}),
+        el('p',{class:'muted'},'La hoja Referencia del origen identifica el archivo, la hoja y las filas originales. Este respaldo se conserva aunque se borre la ejecución.')));
+    }else if(c.origenes.some(o=>['controles_sga','conciliacion_general','control_cheques','control_mora'].includes(o.reporte)&&o.filas.length)){
+      main.appendChild(el('section',{class:'tarjeta caso-seccion'},el('h2',null,'Datos originales del caso'),
+        el('p',null,'Guardá en este caso las líneas originales de los comprobantes seleccionados. En SGA se incluyen las facturas y sus imputaciones; en ERP, los registros relacionados.'),
+        btn('Guardar extracto original',async()=>{
+          if(editado){aviso('Guardá los cambios del caso antes de guardar el extracto original.','info');return;}
+          const resultado=await tareas.correr({clave:'extracto-caso:'+c.id,titulo:'Guardando la cuenta corriente original'},()=>api('POST',`/api/casos/${c.id}/extracto`,{version:c.version}));
+          if(resultado){aviso('Extracto original guardado en el caso.','ok');await vistaCasos(c.id);}
+        },'primario',{icono:'i-archivo'})));
+    }
+    const origenes=el('div',{class:'tarjeta caso-seccion'},el('h2',null,'Resultados relacionados'),el('p',{class:'muted'},'Resultados que dieron origen a este caso. Podés abrirlos para consultar el análisis.'));
+    if(!c.origenes.length)origenes.appendChild(el('p',null,'Este caso se registró sin vincular un resultado. Podés agregarlo desde la tabla del control.'));
+    for(const o of c.origenes){
+      const bloque=el('div',{class:'caso-origen'},el('h3',null,o.titulo),el('p',null,`${periodoLargo(o.periodo)} · Versión ${o.version} · ${n(o.filas.length)} filas guardadas`),enlace('Abrir versión de origen',`#/ejecucion/${encodeURIComponent(o.ejecucionId)}/4`,'btn fantasma chico','i-tabla'));
+      if(o.filas.length){
+        const vista=el('details',null,el('summary',null,'Ver copia de las filas seleccionadas'));
+        let listo=false;
+        vista.addEventListener('toggle',()=>{
+          if(!vista.open||listo)return;listo=true;
+          const columnas=Object.keys(o.filas[0].valores).filter(k=>k!=='_marcas');
+          vista.appendChild(el('div',{class:'caso-tabla'},el('table',{class:'tabla-simple'},el('thead',null,el('tr',null,columnas.map(k=>el('th',null,k)))),
+            el('tbody',null,o.filas.map(f=>el('tr',null,columnas.map(k=>el('td',{class:(f.valores._marcas||[]).includes(k)?'caso-observado':null},f.valores[k]??''))))))));
+        });bloque.appendChild(vista);
+      }
+      origenes.appendChild(bloque);
+    }
+    const adjuntos=el('div',{class:'tarjeta caso-seccion'},el('h2',null,'Archivos de respaldo'),el('p',{class:'muted'},'Guardá los cambios del formulario antes de adjuntar un archivo. Cada archivo admite hasta 10 MB.'));
+    for(const a of c.adjuntos)adjuntos.appendChild(btn(a.nombre+' · '+bytesLegibles(a.bytes),()=>descargar(`/api/casos/${c.id}/adjuntos/${a.id}`,a.nombre),'fantasma',{icono:'i-archivo'}));
+    const archivo=el('input',{type:'file','aria-label':'Adjuntar respaldo al caso'});
+    archivo.addEventListener('change',async()=>{
+      const f=archivo.files[0];if(!f)return;
+      if(editado){aviso('Guardá los cambios del caso antes de adjuntar el archivo.','atencion');archivo.value='';return;}
+      if(f.size>10*1024*1024){aviso('El archivo supera los 10 MB.','atencion');archivo.value='';return;}
+      archivo.disabled=true;
+      try{
+        await tareas.correr({clave:'adjunto-caso:'+c.id,titulo:'Guardando respaldo del caso'},async()=>{
+          const contenido=await new Promise((resolve,reject)=>{const lector=new FileReader();lector.onload=()=>resolve(String(lector.result).split(',')[1]);lector.onerror=()=>reject(new Error('No se pudo leer el archivo.'));lector.readAsDataURL(f);});
+          await api('POST',`/api/casos/${c.id}/adjuntos`,{nombre:f.name,contenido});
+        });await vistaCasos(c.id);
+      }catch(err){avisarError(err);archivo.disabled=false;}
+    });adjuntos.appendChild(el('div',{class:'campo',style:'margin-top:12px'},archivo));
+    const historial=el('div',{class:'tarjeta caso-seccion'},el('h2',null,'Historial de seguimiento'));
+    for(const h of [...c.historial].reverse())historial.appendChild(el('details',{class:'caso-origen'},el('summary',null,fechaCorta(h.fecha)+' · '+h.accion),
+      Object.entries(h.cambios).map(([k,v])=>el('p',null,el('b',null,({titulo:'Título',numero:'N.º de InvGate',url:'Enlace',fechaEnvio:'Fecha de envío',detalle:'Detalle',respuesta:'Respuesta',observaciones:'Observaciones',validacion:'Validación',motivoCierre:'Motivo',estado:'Estado',archivo:'Archivo',resultados:'Resultados'}[k]||k)+': '),k==='estado'?(ESTADOS_CASO[v]||v):Array.isArray(v)?v.join(', '):v||'(vacío)'))));
+    main.append(origenes,adjuntos,historial);
+  }
+
   // ---------------------------------------------------------------- vista: configuración
   // Configuración en una ventana, como la de PedidosIA: el índice de secciones a la izquierda y una sección a la vista.
   // Cada sección guarda como siempre (el tema al elegirlo, el resto con su botón): cerrar no pierde nada.
@@ -2563,7 +3342,12 @@
     };
     selReporte.addEventListener('change', () => pintarDefaults().catch(avisarError));
     const cerrarVentana = () => { const d = $('#modal'); if (d.open) d.close(); };
+    const usarMesa=el('input',{type:'checkbox',checked:mesaActiva(),'aria-label':'Usar Mi cierre y la ficha del comprobante',onchange:async ev=>{
+      try{estado.conf=await api('PATCH','/api/configuracion',{mesaCierre:ev.target.checked});cerrarVentana();aviso(ev.target.checked?'Mi cierre activado.':'Vista clásica activada. Los análisis y los casos se conservan.','ok');enrutar();}catch(err){avisarError(err);ev.target.checked=!ev.target.checked;}
+    }});
     const secciones = [
+      ['mesa','i-tareas','Mi cierre','Podés alternar con la vista clásica sin borrar el análisis ni los casos.',el('label',{class:'casilla'},usarMesa,el('span',null,'Usar Mi cierre y la ficha del comprobante')),
+        el('p',{class:'muted'},'La vista clásica conserva las pantallas anteriores. Para volver al programa anterior completo usá la copia previa de la versión, con la herramienta cerrada.'),btn('Copias de recuperación de cierres',()=>verCopias(),'fantasma',{icono:'i-caja'})],
       ['apariencia', 'i-sol', 'Apariencia', 'El tema claro es el predeterminado.', el('div', { class: 'campo' }, el('div', { class: 'rotulo' }, 'Tema'), temaSeg)],
       ['archivos', 'i-archivo', 'Archivos', 'Los reportes históricos suelen pesar entre 50 y 100 MB.', el('div', { class: 'campo' }, el('label', { for: 'limite' }, 'Tamaño máximo de cada archivo (MB)'), limite),
         btn('Guardar', async () => { try { await api('PATCH', '/api/configuracion', { limiteMB: parseInt(limite.value, 10) }); aviso('Guardado.', 'ok'); } catch (err) { avisarError(err); } }, 'chico', { icono: 'i-check' })],
@@ -2603,9 +3387,9 @@
   }
   // Reinicia la herramienta: vuelve sola con el mismo acceso y la pantalla se recarga cuando la nueva responde.
   async function reiniciarHerramienta() {
-    if (!await confirmar('¿Reiniciar la herramienta?', 'Se cierra y se vuelve a abrir sola en unos segundos, con lo último que se haya instalado. Lo que tenés guardado no se pierde.', 'Reiniciar', 'pregunta')) return;
-    let anterior = null;
-    try { anterior = (await api('GET', '/api/estado', undefined, { silencioso: true })).instancia; estado.saliendo = true; await api('POST', '/api/reiniciar', {}); } catch (err) { avisarError(err); return; }
+    if (!await confirmar('¿Reiniciar la herramienta?', 'Se cierra y se vuelve a abrir sola en unos segundos, con lo último que se haya instalado. Lo que tenés guardado no se pierde. Si se está preparando un caso, deberás volver a generarlo.', 'Reiniciar', 'pregunta')) return;
+    let anterior = estado.app && estado.app.instancia;
+    try { estado.saliendo = true; const r = await api('POST', '/api/reiniciar', {}); anterior = r.instancia || anterior; } catch (err) { estado.saliendo = false; avisarError(err); return; }
     if (estado.fuente) { estado.fuente.close(); estado.fuente = null; }
     const texto = el('span', null, 'Esperando que vuelva a abrir…');
     abrirModal({ titulo: 'Reiniciando la herramienta', iconoNombre: 'i-refrescar', cuerpo: el('p', { class: 'cargando-texto' }, el('span', { class: 'girador' }), texto) });

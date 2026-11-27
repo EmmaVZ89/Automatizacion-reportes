@@ -308,3 +308,83 @@ identificadores como texto. Control, Estado y Motivo van al principio (en abiert
 
 Cualquier cambio en esto exige correr `herramientas/regresion_legado.py controles_sga` y anotar el
 resultado en `docs/regresion.md`.
+
+
+## Pedido de corrección de Mora
+
+Desde Exportar de Controles SGA, “Descargar pedido para Sistemas” genera un ZIP con
+`Diferencias_Mora.xlsx` y `Pedido_de_correccion.txt`. Incluye todos los casos detectados
+en Netos e impuestos MORA de la ejecución, incluso los omitidos en la revisión. No toma
+los filtros de la vista. Conserva todas las columnas originales, en el orden de entrada,
+y todas las filas de la factura y sus imputaciones disponibles en el histórico cargado,
+separando por fondo, empresa y factura. No recalcula ni completa valores de origen.
+
+Los campos observados se resaltan en anaranjado, incluidos los vacíos. Si la observación
+es de saldo y no hay una causa puntual marcada para ese componente, se resalta el
+componente involucrado en todas las líneas de la factura para revisar el conjunto;
+no significa que cada línea deba modificarse. El Excel tiene
+encabezados en la primera fila, sin columnas de diagnóstico ni de revisión. Los tramos
+deben tener el mismo esquema. Se requiere conservar los archivos de entrada.
+
+El mensaje incluye período, corte y cantidad de comprobantes y filas. Se revisa y copia
+para cargar el caso en Sistemas; la herramienta no envía el pedido automáticamente.
+Decisión funcional del 25/11/2026: todas las diferencias de Mora, valores originales
+y factura con todas sus imputaciones. La matemática de los controles no cambia.
+
+
+## Crear un caso de comprobantes seleccionados
+
+En Resultados, tildá la factura o las filas con diferencias. En la barra de selección
+aparece Crear caso. Genera directamente un borrador en Casos, con el título del control,
+un mensaje editable y un Excel que contiene sólo la selección, sin pedir el lote completo.
+Admite hasta 500 filas tildadas, incluso de varias páginas. Sin selección no crea casos.
+
+En las tres tablas de Netos e impuestos de SGA, la selección identifica los comprobantes
+por fondo, empresa y factura. El Excel conserva las columnas originales de SGA y todas
+las imputaciones de esos comprobantes, con los campos observados en naranja; no incorpora
+otras facturas. En los demás controles adjunta las filas seleccionadas del resultado, con
+sus columnas y celdas observadas. No se modifican ni completan importes automáticamente.
+El mensaje de esta modalidad no afirma que ya se hayan cargado importes corregidos.
+
+Generar caso conserva la modalidad de adjuntar un Excel previamente analizado. La carga
+y el seguimiento de InvGate siguen siendo manuales. Los cálculos de los controles no cambian.
+
+
+### Extracto original de los casos
+
+Al crear un caso con facturas seleccionadas en Controles SGA, también queda guardado
+un Excel con las líneas originales de esas facturas y sus imputaciones. Se conservan
+las columnas, los valores y los formatos de las celdas, sin agregar resaltados ni
+correcciones. La hoja Referencia del origen identifica el archivo, la hoja y las filas
+originales. En Casos, usá Descargar extracto original para enviarlo a Sistemas.
+Para un caso anterior que tenga filas seleccionadas, Guardar extracto original agrega
+este respaldo mientras siga disponible la cuenta corriente de entrada. No incluye la
+cuenta corriente completa de la empresa. El archivo guardado permanece aunque después
+se limpie la ejecución.
+
+
+### Ver los originales antes de crear un caso
+
+En Resultados, el botón Ver de la columna Origen abre el detalle original de esa fila.
+También podés tildar varias filas, incluso de distintas páginas, y tocar Ver origen.
+La ventana muestra las diferencias seleccionadas y permite recorrer los originales de
+SGA y ERP por archivo, con páginas de 100 líneas, descargar el respaldo y Crear caso.
+La selección no cambia al recorrer el detalle. Se conserva en el caso una copia del
+respaldo mostrado; los datos y formatos de las celdas originales no se corrigen.
+
+En Conciliación general se usa la trazabilidad de la corrida para identificar los
+registros de SGA y ERP. Las facturas identificadas en SGA se amplían a sus imputaciones,
+incluso en otros tramos, sin mezclar fondo ni empresa. Las diferencias sólo de ERP
+muestran sus registros de ERP, sin inventar una factura de SGA. En Controles SGA se
+mantiene la misma identificación por fondo, empresa y factura, o por aporte cuando
+corresponde. En cheques se muestran los registros de los ID seleccionados de ambos
+sistemas, conservando los duplicados que existan en el origen. En Mora, las tablas de
+respaldo permiten seleccionar líneas individuales; al seleccionar un total se muestra
+el respaldo completo que forma ese saldo, con un aviso en pantalla. Los resúmenes sin
+comprobantes individuales no se convierten en diferencias ni generan facturas ficticias.
+
+Si faltan archivos o trazabilidad se solicita volver a ejecutar el control. No se guarda
+un respaldo parcial. Los casos anteriores con filas seleccionadas también permiten
+Guardar extracto original si conservan el origen. La vista preparada se reutiliza al
+crear el caso para que quede guardado el mismo respaldo que se revisó. Esta función no
+modifica los cálculos ni las reglas de conciliación de los motores.

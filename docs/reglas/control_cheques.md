@@ -116,3 +116,30 @@ fijas (ver `docs/pendientes.md`).
 
 Cualquier cambio en esto exige correr `herramientas/regresion_legado.py control_cheques` y anotar el
 resultado en `docs/regresion.md`.
+
+
+### Ver los originales antes de crear un caso
+
+En Resultados, el botón Ver de la columna Origen abre el detalle original de esa fila.
+También podés tildar varias filas, incluso de distintas páginas, y tocar Ver origen.
+La ventana muestra las diferencias seleccionadas y permite recorrer los originales de
+SGA y ERP por archivo, con páginas de 100 líneas, descargar el respaldo y Crear caso.
+La selección no cambia al recorrer el detalle. Se conserva en el caso una copia del
+respaldo mostrado; los datos y formatos de las celdas originales no se corrigen.
+
+En Conciliación general se usa la trazabilidad de la corrida para identificar los
+registros de SGA y ERP. Las facturas identificadas en SGA se amplían a sus imputaciones,
+incluso en otros tramos, sin mezclar fondo ni empresa. Las diferencias sólo de ERP
+muestran sus registros de ERP, sin inventar una factura de SGA. En Controles SGA se
+mantiene la misma identificación por fondo, empresa y factura, o por aporte cuando
+corresponde. En cheques se muestran los registros de los ID seleccionados de ambos
+sistemas, conservando los duplicados que existan en el origen. En Mora, las tablas de
+respaldo permiten seleccionar líneas individuales; al seleccionar un total se muestra
+el respaldo completo que forma ese saldo, con un aviso en pantalla. Los resúmenes sin
+comprobantes individuales no se convierten en diferencias ni generan facturas ficticias.
+
+Si faltan archivos o trazabilidad se solicita volver a ejecutar el control. No se guarda
+un respaldo parcial. Los casos anteriores con filas seleccionadas también permiten
+Guardar extracto original si conservan el origen. La vista preparada se reutiliza al
+crear el caso para que quede guardado el mismo respaldo que se revisó. Esta función no
+modifica los cálculos ni las reglas de conciliación de los motores.

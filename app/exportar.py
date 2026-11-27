@@ -32,8 +32,12 @@ def _hoja_de_tabla(tablas, info, definicion, incluir_omitidas, nombre_hoja=None)
     tipos = list(info['tipos'])
     rev = (definicion or {}).get('revision_en_libro') or {}
     if (definicion or {}).get('revisable') is False:
-        # Tabla informativa (totales, respaldos, pedido a sistemas): sale tal cual, sin columnas de revisión.
-        filas = [list(f['valores']) for f in tablas.filas_completas(info['tabla'], True)]
+        # Las notas de una tabla informativa se conservan, sin agregar estado de revisión.
+        con_obs = tablas.contar(info['tabla'], con_obs=True) > 0
+        filas = (list(f['valores']) + ([f['_obs']] if con_obs else []) for f in tablas.filas_completas(info['tabla'], True))
+        if con_obs:
+            columnas.append('Observaciones de la revisión' if COL_OBS in columnas else COL_OBS)
+            tipos.append('texto')
         titulo = (definicion or {}).get('titulo') or info['titulo']
         return {'nombre': (nombre_hoja or (definicion or {}).get('hoja') or titulo)[:31], 'titulo': titulo, 'columnas': columnas, 'tipos': tipos,
                 'filas': filas, 'nota': '', 'resaltadas': set()}
@@ -98,7 +102,7 @@ def _importe(v):
     return texto.replace(',', '§').replace('.', ',').replace('§', '.')
 
 
-def describir_consulta(consulta):
+def describir_consulta(consulta, limite_valores=8):
     """Los filtros de una exportación en una línea, para la nota de la hoja."""
     partes = []
     if consulta.get('requiere'):
@@ -111,7 +115,8 @@ def describir_consulta(consulta):
     for columna, valores in (consulta.get('filtros') or {}).items():
         excluir = isinstance(valores, dict)
         textos = [v if v != '' else '(vacío)' for v in (valores.get('excluir', []) if excluir else valores)]
-        partes.append(f'{columna}: ' + ('todos menos ' if excluir else '') + ', '.join(textos[:8]) + ('…' if len(textos) > 8 else ''))
+        visibles = textos[:limite_valores]
+        partes.append(f'{columna}: ' + ('todos menos ' if excluir else '') + ', '.join(visibles) + ('…' if len(visibles) < len(textos) else ''))
     for columna, c in (consulta.get('condiciones') or {}).items():
         texto = {'distinto_cero': 'distinto de cero', 'igual': 'igual a {a}', 'mayor': 'mayor que {a}', 'menor': 'menor que {a}',
                  'entre': 'entre {a} y {b}'}.get(c.get('op'), '')
@@ -122,43 +127,46 @@ def describir_consulta(consulta):
 
 
 def exportar_vista(dominio, e, tabla, consulta, columnas=None, incluir_informativas=False):
-    """Una tabla como se ve en Resultados: las filas que cumplen la consulta (todas, sin paginar), en su orden, con
-    las columnas elegidas en su orden, más Revisión y las observaciones. Con `incluir_informativas`, suma antes las
-    tablas informativas del mismo libro (por ejemplo, Resumen)."""
+    """Un Excel con las filas de la consulta y las columnas elegidas."""
+    hojas, nombre, _ = hojas_de_vista(dominio, e, tabla, consulta, columnas, incluir_informativas)
+    return _bytes_de_libro(hojas), nombre + '.xlsx'
+
+
+def hojas_de_vista(dominio, e, tabla, consulta, columnas=None, incluir_informativas=False, limite_valores=8):
+    """Datos de la vista compartidos por el Excel y el informe de auditoría."""
     tablas = dominio.tablas(e['id'])
     lista = tablas.listar()
     info = next((t for t in lista if t['tabla'] == tabla), None)
     if not info:
         raise ValueError('No existe esa tabla en los resultados.')
-    defs, _ = _definiciones(e)
+    defs, reporte = _definiciones(e)
     d = defs.get(tabla) or {}
     nombres = info['columnas']
     elegidas = [c for c in (columnas or []) if c in nombres] or list(nombres)
     indices = [nombres.index(c) for c in elegidas]
     tipos = [info['tipos'][i] for i in indices]
     revisable = d.get('revisable', True) is not False
+    con_obs = revisable or tablas.contar(tabla, **{**consulta, 'con_obs': True}) > 0
     col_obs = 'Observaciones de la revisión' if COL_OBS in nombres else COL_OBS
 
     def filas():
         for f in tablas.filas_vista(tabla, **consulta):
             valores = [f['valores'][i] for i in indices]
-            yield [_texto_revision(f)] + valores + [f['_obs']] if revisable else valores
+            yield ([_texto_revision(f)] if revisable else []) + valores + ([f['_obs']] if con_obs else [])
 
     titulo = d.get('titulo') or info['titulo']
     hojas = [{'nombre': (d.get('hoja') or titulo)[:31], 'titulo': titulo,
-              'columnas': ['Revisión'] + elegidas + [col_obs] if revisable else elegidas,
-              'tipos': ['texto'] + tipos + ['texto'] if revisable else tipos,
-              'filas': filas(), 'nota': describir_consulta(consulta)}]
+              'columnas': (['Revisión'] if revisable else []) + elegidas + ([col_obs] if con_obs else []),
+              'tipos': (['texto'] if revisable else []) + tipos + (['texto'] if con_obs else []),
+              'filas': filas(), 'nota': describir_consulta(consulta, limite_valores)}]
     if incluir_informativas:
         for s in defs.values():
             if s.get('revisable') is not False or s['tabla'] == tabla or s.get('archivo') != d.get('archivo'):
                 continue
             inf = next((t for t in lista if t['tabla'] == s['tabla']), None)
             if inf:
-                hojas.insert(len(hojas) - 1, {'nombre': (s.get('hoja') or s.get('titulo') or inf['titulo'])[:31], 'titulo': s.get('titulo') or inf['titulo'],
-                                              'columnas': inf['columnas'], 'tipos': inf['tipos'],
-                                              'filas': (f['valores'] for f in tablas.filas_completas(s['tabla']))})
-    return _bytes_de_libro(hojas), Path(d.get('archivo') or tabla).stem + '.xlsx'
+                hojas.insert(len(hojas) - 1, _hoja_de_tabla(tablas, inf, s, True))
+    return hojas, Path(d.get('archivo') or tabla).stem, reporte
 
 
 def exportar_libro(dominio, e, libro, incluir_omitidas=True):

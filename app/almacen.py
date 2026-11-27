@@ -23,7 +23,16 @@ def escribir_json_atomico(ruta, objeto):
         json.dump(objeto, f, ensure_ascii=False, indent=2)
         f.flush()
         os.fsync(f.fileno())
-    os.replace(tmp, ruta)
+    # Windows puede mantener el destino ocupado brevemente (lector o antivirus).
+    # Se conserva el original hasta que el reemplazo atómico se completa.
+    for intento in range(6):
+        try:
+            os.replace(tmp, ruta)
+            break
+        except PermissionError as error:
+            if getattr(error, 'winerror', None) not in (5, 32, 33) or intento == 5:
+                raise
+            time.sleep(0.025 * (2 ** intento))
 
 
 def leer_json(ruta, default=None):

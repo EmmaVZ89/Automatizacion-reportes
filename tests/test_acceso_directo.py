@@ -71,7 +71,7 @@ class AccesoDirectoTests(unittest.TestCase):
             self.assertEqual(creados, [str(raiz / acceso.NOMBRE), str(escritorio / acceso.NOMBRE)])
             self.assertTrue((datos / acceso.ARCHIVO_ICONO).exists())
             self.assertEqual(json.loads((datos / acceso.ARCHIVO_ESTADO).read_text(encoding='utf-8')),
-                             {'raiz': str(raiz), 'escritorio': str(escritorio / acceso.NOMBRE)})
+                             {'raiz': str(raiz), 'escritorio': str(escritorio / acceso.NOMBRE), 'icono': acceso.ARCHIVO_ICONO})
             self.assertEqual(acceso.asegurar(raiz, datos, ejecutar=ps), [])
             self.assertEqual(len(ps.scripts), 1)
             # Si se borra el del Escritorio no vuelve solo; el de la carpeta sí.
@@ -81,6 +81,21 @@ class AccesoDirectoTests(unittest.TestCase):
             self.assertFalse((escritorio / acceso.NOMBRE).exists())
             # Desde Configuración se vuelve a crear.
             self.assertEqual(acceso.crear_en_escritorio(raiz, datos, ejecutar=ps), [str(raiz / acceso.NOMBRE), str(escritorio / acceso.NOMBRE)])
+
+    def test_actualiza_el_icono_en_accesos_que_ya_existian(self):
+        with carpeta_temporal() as d:
+            raiz, datos, escritorio = d / 'herramienta', d / 'datos', d / 'escritorio'
+            for c in (raiz, datos, escritorio):
+                c.mkdir()
+            ps = PowerShellFalso(escritorio)
+            for c in (raiz, escritorio):
+                (c / acceso.NOMBRE).touch()
+            estado_anterior = {'raiz': str(raiz), 'escritorio': str(escritorio / acceso.NOMBRE)}
+            (datos / acceso.ARCHIVO_ESTADO).write_text(json.dumps(estado_anterior), encoding='utf-8')
+            self.assertEqual(acceso.asegurar(raiz, datos, ejecutar=ps),
+                             [str(raiz / acceso.NOMBRE), str(escritorio / acceso.NOMBRE)])
+            self.assertIn(acceso.ARCHIVO_ICONO, ps.scripts[-1])
+            self.assertEqual(acceso.asegurar(raiz, datos, ejecutar=ps), [])
 
     def test_si_la_herramienta_se_movio_se_corrigen_los_dos(self):
         with carpeta_temporal() as d:

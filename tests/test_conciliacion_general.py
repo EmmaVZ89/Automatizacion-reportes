@@ -151,6 +151,16 @@ class DoradosTests(unittest.TestCase):
                 if FECHAS[0] in filas[0]:
                     # sin fechas en las entradas, las columnas nuevas quedan vacías: se recortan los vacíos del final
                     filas = [r[:max([i + 1 for i, v in enumerate(r) if v] or [0])] for r in sin_fechas(filas)]
+                if nombre == 'Conciliación_general':
+                    # Cambio descriptivo autorizado: REH1 pertenece al cliente 1,
+                    # identificado inequívocamente por otros movimientos SGA.
+                    from app.reportes.conciliacion_general.identificacion import NOTA
+                    cab = esperado[0]
+                    for row in esperado[1:]:
+                        if row[cab.index('Comprobante')] == 'REH1':
+                            row[cab.index('CUIT')] = '201'
+                            row[cab.index('Razon social')] = 'Socio'
+                            row[cab.index('Observaciones')] += ' ' + NOTA
                 self.assertEqual(filas, esperado, nombre)
             self.assertEqual(sorted(p.name for p in d.iterdir()), ['Conciliacion_general.xlsx', 'Respaldo_tecnico'])
             self.assertTrue((d / 'Respaldo_tecnico' / 'COMPLETADO.txt').exists())

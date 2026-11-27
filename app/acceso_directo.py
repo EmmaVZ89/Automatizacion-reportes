@@ -17,12 +17,12 @@ from .almacen import escribir_json_atomico, leer_json
 
 NOMBRE = 'Reportes de cierre.lnk'
 ARCHIVO_ESTADO = 'acceso_directo.json'
-ARCHIVO_ICONO = 'reportes-de-cierre.ico'
+ARCHIVO_ICONO = 'reportes-de-cierre-azul.ico'
 ESCRITORIO = '<escritorio>'
 TAMANOS = (16, 24, 32, 48, 64, 256)
 
 # El logo (el favicon de index.html, viewBox 32×32): hoja, banda, anillas y tilde.
-HOJA, BANDA, BLANCO = (0x34, 0x45, 0xB4), (0x27, 0x34, 0x8F), (0xFF, 0xFF, 0xFF)
+HOJA, BANDA, BLANCO = (0x03, 0x7B, 0xC1), (0x0C, 0x25, 0x4C), (0xFF, 0xFF, 0xFF)
 
 
 def _rect(px, py, x, y, w, h, r):
@@ -135,7 +135,7 @@ def _crear(raiz, dir_datos, destinos, ejecutar):
 def _guardar(raiz, dir_datos, creados, estado):
     raiz = Path(raiz)
     escritorio = next((c for c in creados if Path(c).parent != raiz), estado.get('escritorio'))
-    escribir_json_atomico(Path(dir_datos) / ARCHIVO_ESTADO, {'raiz': str(raiz), 'escritorio': escritorio})
+    escribir_json_atomico(Path(dir_datos) / ARCHIVO_ESTADO, {'raiz': str(raiz), 'escritorio': escritorio, 'icono': ARCHIVO_ICONO})
 
 
 def asegurar(raiz, dir_datos, ejecutar=None):
@@ -145,12 +145,13 @@ def asegurar(raiz, dir_datos, ejecutar=None):
     raiz = Path(raiz)
     estado = leer_json(Path(dir_datos) / ARCHIVO_ESTADO, {}) or {}
     misma = estado.get('raiz') == str(raiz)
+    icono_actual = estado.get('icono') == ARCHIVO_ICONO and (Path(dir_datos) / ARCHIVO_ICONO).is_file()
     destinos = []
-    if not misma or not (raiz / NOMBRE).exists():
+    if not misma or not icono_actual or not (raiz / NOMBRE).exists():
         destinos.append(str(raiz / NOMBRE))
     if 'escritorio' not in estado:
         destinos.append(ESCRITORIO)  # la primera vez
-    elif estado.get('escritorio') and not misma and Path(estado['escritorio']).exists():
+    elif estado.get('escritorio') and (not misma or not icono_actual) and Path(estado['escritorio']).exists():
         destinos.append(estado['escritorio'])  # la herramienta cambió de carpeta: el del Escritorio pasa a abrir ésta
     if not destinos:
         return []

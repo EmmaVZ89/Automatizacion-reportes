@@ -1,0 +1,3 @@
+-r requirements-facturas.txt
+PySide6==6.12.0
+PySide6-WebEngine==6.12.0.140

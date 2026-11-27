@@ -45,16 +45,27 @@ class WebEstaticaTests(unittest.TestCase):
     def test_contraste_minimo_en_los_pares_declarados(self):
         for tema in ('claro', 'oscuro'):
             v = variables_de(self.css, tema)
-            pares = [('--text', '--bg'), ('--text', '--panel'), ('--text', '--panel2'), ('--text2', '--panel'), ('--muted', '--panel'), ('--muted', '--bg'), ('--muted', '--panel2'),
+            pares = [('--text', '--bg'), ('--text', '--panel'), ('--text', '--panel2'), ('--text2', '--panel'), ('--text2', '--bg'), ('--muted', '--panel'), ('--muted', '--bg'), ('--muted', '--panel2'),
                      ('--accent', '--panel'), ('--accent', '--bg'), ('--accent', '--accent-suave'), ('--text', '--accent-suave'), ('--accent-btn-text', '--accent-btn'), ('--accent-btn-text', '--accent-hover'),
                      ('--marca-texto', '--marca'), ('--marca-texto', '--marca-2'), ('--marca-activa-texto', '--marca-activa'),
                      ('--ok', '--panel'), ('--warn', '--panel'), ('--error', '--panel'), ('--ok', '--ok-suave'), ('--warn', '--warn-suave'), ('--error', '--error-suave'), ('--text', '--warn-suave'),
-                     ('--naranja-celda-texto', '--naranja-celda')]
+                     ('--naranja-celda-texto', '--naranja-celda'), ('--ok-inverso', '--ok'),
+                     ('--tinta-identidad', '--menta-identidad'), ('--tinta-identidad', '--arena-identidad')]
             for r in ('conciliacion', 'sga', 'mora', 'cheques', 'facturas'):
                 pares += [(f'--r-{r}', f'--r-{r}-suave'), (f'--r-{r}', '--panel')]
             for texto, fondo in pares:
                 c = contraste(v[texto].strip(), v[fondo].strip())
                 self.assertGreaterEqual(c, 4.5, f'{tema}: {texto} sobre {fondo} = {c:.2f}')
+
+    def test_identidad_comun_en_ambos_temas_y_fuente_local(self):
+        for tema in ('claro', 'oscuro'):
+            v = variables_de(self.css, tema)
+            self.assertEqual(v['--azul-identidad'], '#037BC1')
+            self.assertEqual(v['--menta-identidad'], '#45CEAA')
+            self.assertEqual(v['--arena-identidad'], '#F4EBD3')
+        self.assertIn('url("/roboto-latin.woff2")', self.css)
+        self.assertTrue((WEB / 'roboto-latin.woff2').read_bytes().startswith(b'wOF2'))
+        self.assertTrue((WEB / 'Roboto-OFL.txt').is_file())
 
     def test_no_hay_innerhtml_ni_eval(self):
         self.assertNotRegex(self.js, r'\.innerHTML\s*=')

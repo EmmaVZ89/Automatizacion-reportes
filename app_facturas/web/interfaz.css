@@ -1,0 +1,19 @@
+/* Sólo estructura específica: los colores, controles y temas vienen de cierre. */
+.meta{display:flex;gap:10px;align-items:center;margin-top:7px}
+.credito{max-width:1180px;margin:0 auto;padding:0 24px 20px;color:var(--muted);font-size:12px}
+.hero>.tile{margin-right:36px;flex:none}.hero-texto{flex:1}
+.lista-listados{display:grid;gap:8px;margin:16px 0}
+.listado-facturas{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--radio);background:var(--panel)}
+.listado-facturas .nombre{flex:1;min-width:0;overflow-wrap:anywhere}
+.zona-archivos{padding:26px;text-align:center;border:2px dashed var(--line2);border-radius:var(--radio);background:var(--panel2)}
+.zona-archivos>.i{color:var(--accent);margin-bottom:12px}.zona-archivos p{margin:8px auto 16px;color:var(--muted)}
+.opciones-facturas{grid-template-columns:repeat(3,minmax(0,1fr))}.campo.ancho{grid-column:1/-1}.campo-carpeta{display:flex;gap:8px}.campo-carpeta input{flex:1;min-width:0}.campo-carpeta .btn{flex:none}
+.opciones-conexion{margin:22px 0 10px;border-top:1px solid var(--line);padding-top:16px}.opciones-conexion summary{cursor:pointer;color:var(--text2);font-weight:600}.opciones-conexion .grupo-opciones{margin-top:18px}.opciones-conexion .ayuda{margin-top:10px}
+#linea-pasos{transition:width .5s var(--curva);width:0}.estado-ejecucion .textos{min-height:74px}.estado-ejecucion .textos p{margin-top:8px}
+.avance-facturas{display:flex;align-items:center;gap:16px;margin:16px 0 24px}.avance-facturas progress{width:100%;height:10px;appearance:none;accent-color:var(--accent)}.avance-facturas progress::-webkit-progress-bar{background:var(--panel3);border-radius:99px}.avance-facturas progress::-webkit-progress-value{background:var(--accent);border-radius:99px;transition:width .5s var(--curva)}.avance-facturas span{white-space:nowrap;color:var(--muted)}
+#registro{min-height:120px}.icono-estado.esperando{background:var(--warn-suave);color:var(--warn)}.icono-estado.terminada{background:var(--ok-suave);color:var(--ok)}.icono-estado.error{background:var(--error-suave);color:var(--error)}
+.panel-resultados{min-width:0;padding:0}.herramientas-tabla{padding:14px;border-bottom:1px solid var(--line);justify-content:space-between}.buscar-facturas{display:flex;align-items:center;gap:8px;flex:1;min-width:180px}.buscar-facturas .i{color:var(--muted)}.buscar-facturas input{border:1px solid var(--line2);border-radius:9px;padding:8px 11px;background:var(--panel);color:var(--text);width:100%}
+.grilla-facturas{height:390px;border:0;border-radius:0;max-height:none}.grilla-facturas td{white-space:nowrap}.paginacion-facturas{padding:12px 14px;justify-content:flex-end;min-height:56px}
+.exportaciones{display:grid;gap:12px;margin-top:24px}.exportacion{display:flex;align-items:center;gap:16px;padding:18px;border:1px solid var(--line);border-radius:var(--radio)}.exportacion>div{flex:1}.exportacion p{color:var(--muted);margin:4px 0 0}.historial-vacio{padding:32px}.historial-vacio p{margin:8px auto}.tabla-historial{width:100%;border-collapse:collapse}.tabla-historial th,.tabla-historial td{padding:12px 16px;border-bottom:1px solid var(--line);text-align:left}.tabla-historial th{color:var(--muted);font-size:13px;font-weight:650}.tabla-historial td:nth-child(3){max-width:420px;overflow-wrap:anywhere}.estado-vacio{text-align:center;padding:34px!important;color:var(--muted)}
+@media(max-width:1000px){.barra{padding-inline:12px;gap:8px}.marca{font-size:14px}.secciones a{padding-inline:8px}.opciones-facturas{grid-template-columns:1fr 1fr}.hero>.tile{margin-right:0}.resultados{grid-template-columns:210px minmax(0,1fr)}}
+@media(max-width:700px){.opciones-facturas{grid-template-columns:1fr}.resultados{grid-template-columns:1fr}.lista-tablas{position:static}.exportacion{flex-wrap:wrap}.hero>.tile{display:none}.pie-paso{flex-wrap:wrap;gap:12px}.marca>span{display:none}}
